@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- أقواس الكادر (viewfinder) -->
+    <path android:pathData="M29,42 V34 Q29,29 34,29 H42"
+        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M66,29 H74 Q79,29 79,34 V42"
+        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M29,66 V74 Q29,79 34,79 H42"
+        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M66,79 H74 Q79,79 79,74 V66"
+        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <!-- خط الأفق المتزن + نقطة المركز -->
+    <path android:pathData="M40,54 H48.5"
+        android:strokeColor="#FFC83D" android:strokeWidth="4.5" android:strokeLineCap="round" />
+    <path android:pathData="M59.5,54 H68"
+        android:strokeColor="#FFC83D" android:strokeWidth="4.5" android:strokeLineCap="round" />
+    <path android:pathData="M51.4,54 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 z"
+        android:fillColor="#FFC83D" />
+</vector>

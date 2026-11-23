@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kadr</string>
+
+    <string name="mode_auto">تلقائي</string>
+    <string name="mode_selfie">سيلفي</string>
+    <string name="mode_group">جماعي</string>
+    <string name="mode_flat">مسطح / عنصر</string>
+
+    <!-- رسائل التوجيه -->
+    <string name="g_good">الكادر تمام — صوّر</string>
+    <string name="g_tilt">اضبط ميل الموبايل</string>
+    <string name="g_flat_tilt">وازن الموبايل بالتوازي مع السطح</string>
+    <string name="g_flat_aim">وجّه الكاميرا لتحت ناحية العنصر</string>
+    <string name="g_step_back">ارجع خطوة عشان الكل يبان</string>
+    <string name="g_edge_left">انتبه للطرف اليسار</string>
+    <string name="g_edge_right">انتبه للطرف اليمين</string>
+    <string name="g_edge_top">ارفع الكاميرا شوية — الراس مقصوصة</string>
+    <string name="g_edge_bottom">وطّي الكاميرا شوية — الوجه قريب من تحت</string>
+    <string name="g_crowded">الوجوه متزاحمة — وسّعوا شوية</string>
+    <string name="g_too_close">بعّد الموبايل شوية</string>
+    <string name="g_too_far">قرّب شوية</string>
+    <string name="g_backlight">الضوء من ورا — لف ناحية النور</string>
+    <string name="g_low_light">الإضاءة قليلة — اذهب لمكان أفتح</string>
+    <string name="g_no_face">مش باين أي وجه في الكادر</string>
+
+    <string name="cd_shutter">التقاط صورة</string>
+    <string name="cd_flip">تبديل الكاميرا</string>
+    <string name="cd_guidance_off">إيقاف التوجيه اللحظي</string>
+    <string name="cd_guidance_on">تشغيل التوجيه اللحظي</string>
+    <string name="cd_last_photo">آخر صورة</string>
+    <string name="capture_failed">تعذّر حفظ الصورة</string>
+
+    <string name="perm_title">نحتاج إذن الكاميرا</string>
+    <string name="perm_body">Kadr بيحلّل الصورة على جهازك فقط عشان يوجّهك قبل التصوير، ومفيش أي بيانات بتتبعت لأي مكان.</string>
+    <string name="perm_grant">السماح بالكاميرا</string>
+    <string name="perm_settings">فتح الإعدادات</string>
+</resources>
