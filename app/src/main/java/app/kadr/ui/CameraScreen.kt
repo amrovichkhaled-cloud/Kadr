@@ -83,7 +83,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                     context = context,
                     mirror = lens == CameraSelector.LENS_FACING_FRONT,
                     onSaved = vm::onPhotoSaved,
-                    onError = { Toast.makeText(context, R.string.capture_failed, Toast.LENGTH_SHORT).show() }
+                    onFailed = { Toast.makeText(context, R.string.capture_failed, Toast.LENGTH_SHORT).show() }
                 )
             },
             onFlip = vm::flipCamera,

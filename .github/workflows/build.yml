@@ -23,7 +23,13 @@ jobs:
           gradle-version: 8.7
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-daemon 2>&1 | tee build.log
+
+      - name: Show compile errors
+        if: failure()
+        run: grep -E "^(e|w): |error:" build.log | head -60 || true
 
       - uses: actions/upload-artifact@v4
         with:

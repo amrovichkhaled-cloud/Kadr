@@ -69,7 +69,7 @@ fun CameraPreview(
         if (!provider.hasCamera(selector)) return@LaunchedEffect
         val viewPort = previewView.awaitViewPort()
 
-        val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
         val group = UseCaseGroup.Builder()
             .setViewPort(viewPort)
             .addUseCase(preview)
@@ -102,8 +102,10 @@ private suspend fun Context.awaitCameraProvider(): ProcessCameraProvider =
 
 /** الـ viewPort بيكون null لحد ما الـ PreviewView يتقاس ويتربط بالشاشة. */
 private suspend fun PreviewView.awaitViewPort(): ViewPort {
-    while (true) {
-        viewPort?.let { return it }
+    var vp: ViewPort? = viewPort
+    while (vp == null) {
         delay(16)
+        vp = viewPort
     }
+    return vp
 }

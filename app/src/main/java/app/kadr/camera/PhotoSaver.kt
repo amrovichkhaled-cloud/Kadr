@@ -17,7 +17,7 @@ fun ImageCapture.takePhoto(
     context: Context,
     mirror: Boolean,
     onSaved: (Uri) -> Unit,
-    onError: () -> Unit
+    onFailed: () -> Unit
 ) {
     val name = "KADR_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
     val values = ContentValues().apply {
@@ -32,8 +32,9 @@ fun ImageCapture.takePhoto(
 
     takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
         override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-            result.savedUri?.let(onSaved) ?: onError()
+            val uri = result.savedUri
+            if (uri != null) onSaved(uri) else onFailed()
         }
-        override fun onError(exception: ImageCaptureException) = onError()
+        override fun onError(exception: ImageCaptureException) { onFailed() }
     })
 }
