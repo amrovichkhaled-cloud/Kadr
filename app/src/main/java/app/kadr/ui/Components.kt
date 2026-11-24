@@ -1,6 +1,15 @@
 package app.kadr.ui
 
 import android.net.Uri
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import app.kadr.guidance.CompositionEngine
+import app.kadr.model.CameraOptions
+import app.kadr.model.Principle
+import app.kadr.model.VolumeAction
+import app.kadr.model.WatermarkStyle
 import android.util.Size
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -175,9 +184,12 @@ fun GuidancePill(key: GuidanceKey?, modifier: Modifier = Modifier) {
 
 @Composable
 fun BottomControls(
-    lastPhoto: Uri?,
+    shownPhoto: Uri?,
     guidanceOn: Boolean,
     autoProgress: () -> Float,
+    shutterScale: () -> Float,
+    thumbScale: () -> Float,
+    onThumbPositioned: (Offset) -> Unit,
     onShutter: () -> Unit,
     onFlip: () -> Unit,
     onToggleGuidance: () -> Unit,
@@ -185,8 +197,8 @@ fun BottomControls(
     modifier: Modifier = Modifier
 ) {
     Box(modifier.fillMaxWidth().padding(horizontal = 24.dp).height(92.dp)) {
-        LastPhotoThumb(lastPhoto, onOpenPhoto, Modifier.align(Alignment.CenterStart))
-        ShutterButton(onShutter, autoProgress, Modifier.align(Alignment.Center))
+        LastPhotoThumb(shownPhoto, thumbScale, onThumbPositioned, onOpenPhoto, Modifier.align(Alignment.CenterStart))
+        ShutterButton(onShutter, autoProgress, shutterScale, Modifier.align(Alignment.Center))
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RoundIconButton(
                 onClick = onToggleGuidance,
@@ -223,13 +235,19 @@ private fun RoundIconButton(
     ) { content() }
 }
 
-/** زر التصوير مع حلقة تقدّم خضراء لعدّاد الالتقاط التلقائي (تُقرأ أثناء الرسم فقط بدون إعادة تركيب). */
+/** زر التصوير: نبضة انكماش عند الالتقاط (scale تُقرأ وقت الرسم فقط) + حلقة تقدّم خضراء للالتقاط الذاتي. */
 @Composable
-private fun ShutterButton(onClick: () -> Unit, progress: () -> Float, modifier: Modifier = Modifier) {
+private fun ShutterButton(
+    onClick: () -> Unit,
+    progress: () -> Float,
+    scale: () -> Float,
+    modifier: Modifier = Modifier
+) {
     val description = stringResource(R.string.cd_shutter)
     Box(
         modifier
             .size(92.dp)
+            .graphicsLayer { val sc = scale(); scaleX = sc; scaleY = sc }
             .drawBehind {
                 val p = progress()
                 if (p > 0f) {
@@ -261,7 +279,13 @@ private fun ShutterButton(onClick: () -> Unit, progress: () -> Float, modifier: 
 }
 
 @Composable
-private fun LastPhotoThumb(uri: Uri?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LastPhotoThumb(
+    uri: Uri?,
+    scale: () -> Float,
+    onPositioned: (Offset) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(uri) {
@@ -276,6 +300,8 @@ private fun LastPhotoThumb(uri: Uri?, onClick: () -> Unit, modifier: Modifier = 
     Box(
         modifier
             .size(56.dp)
+            .onGloballyPositioned { onPositioned(it.boundsInRoot().center) }
+            .graphicsLayer { val sc = scale(); scaleX = sc; scaleY = sc }
             .clip(shape)
             .background(Color.White.copy(alpha = 0.14f))
             .border(1.5.dp, Color.White.copy(alpha = 0.7f), shape)
@@ -287,19 +313,97 @@ private fun LastPhotoThumb(uri: Uri?, onClick: () -> Unit, modifier: Modifier = 
 }
 
 @Composable
-fun SettingsDialog(haptic: Boolean, onHaptic: (Boolean) -> Unit, onDismiss: () -> Unit) {
+fun <T> OptionChips(
+    items: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color.Black.copy(alpha = 0.38f))
+            .horizontalScroll(rememberScrollState())
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.forEach { item -> PillChip(label(item), item == selected, { onSelect(item) }) }
+    }
+}
+
+/** شارة خفيفة باسم المبدأ المكتشف/المثبَّت والزاوية الحالية والمقترحة. تفتح لوحة اختيار المبدأ. */
+@Composable
+fun PrincipleChip(
+    info: CompositionEngine.Info,
+    pinned: Principle,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val parts = mutableListOf<String>()
+    info.principle?.let { parts += stringResource(it.labelRes) }
+    info.angle?.let { parts += stringResource(it.labelRes) }
+    var text = parts.joinToString(" · ")
+    val sug = info.suggested
+    if (sug != null && info.angle != null && sug != info.angle) {
+        text += "  →  " + stringResource(R.string.chip_suggest, stringResource(sug.labelRes))
+    }
+    if (pinned == Principle.OFF) text = stringResource(R.string.chip_none)
+    if (pinned != Principle.AUTO && pinned != Principle.OFF) text = "📌 $text"
+
+    if (text.isNotBlank()) {
+        Box(
+            modifier
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Text(text, color = Color.White, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(@androidx.annotation.StringRes label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(stringResource(label), Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+fun SettingsDialog(
+    o: CameraOptions,
+    onUpdate: ((CameraOptions) -> CameraOptions) -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_done)) } },
         title = { Text(stringResource(R.string.settings_title)) },
         text = {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(stringResource(R.string.settings_haptic), Modifier.weight(1f))
-                Switch(checked = haptic, onCheckedChange = onHaptic)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SwitchRow(R.string.settings_haptic, o.haptic) { v -> onUpdate { it.copy(haptic = v) } }
+                SwitchRow(R.string.settings_dir_haptic, o.dirHaptic) { v -> onUpdate { it.copy(dirHaptic = v) } }
+                SwitchRow(R.string.settings_watermark, o.watermark) { v -> onUpdate { it.copy(watermark = v) } }
+                if (o.watermark) {
+                    OptionChips(
+                        items = WatermarkStyle.entries, selected = o.wmStyle,
+                        label = { stringResource(it.labelRes) },
+                        onSelect = { st -> onUpdate { it.copy(wmStyle = st) } }
+                    )
+                }
+                Text(stringResource(R.string.settings_volume))
+                OptionChips(
+                    items = VolumeAction.entries, selected = o.volume,
+                    label = { stringResource(it.labelRes) },
+                    onSelect = { v -> onUpdate { it.copy(volume = v) } }
+                )
             }
         }
     )

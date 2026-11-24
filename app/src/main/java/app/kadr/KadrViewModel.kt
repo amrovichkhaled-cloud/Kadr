@@ -7,23 +7,34 @@ import android.os.SystemClock
 import androidx.camera.core.CameraSelector
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.kadr.guidance.CompositionEngine
 import app.kadr.guidance.GuidanceEngine
 import app.kadr.guidance.GuidanceThrottler
+import app.kadr.guidance.GuideCtx
 import app.kadr.guidance.LevelDetector
+import app.kadr.imaging.PhotoPostProcessor
 import app.kadr.model.CameraOptions
 import app.kadr.model.DeviceTilt
+import app.kadr.model.DocQuad
 import app.kadr.model.FlashMode
 import app.kadr.model.FrameAnalysis
 import app.kadr.model.GuidanceKey
 import app.kadr.model.LevelState
 import app.kadr.model.ProState
 import app.kadr.model.ShootMode
+import app.kadr.model.VolumeAction
+import app.kadr.model.WatermarkStyle
 import app.kadr.sensor.HorizonSensor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,7 +42,12 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class KadrViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -45,14 +61,13 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     private val _guidanceOn = MutableStateFlow(true)
     private val _lastPhoto = MutableStateFlow<Uri?>(null)
     private val _analysis = MutableStateFlow(FrameAnalysis.EMPTY)
+    private val _ghostUri = MutableStateFlow<Uri?>(null)
+    private val _ghostAlpha = MutableStateFlow(0.4f)
+    private val _toasts = MutableSharedFlow<Int>(extraBufferCapacity = 4)
+    private val _shutter = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    // الاهتزاز ومدة الالتقاط التلقائي محفوظان؛ الالتقاط التلقائي نفسه يبدأ مطفأ دائماً (أمان).
-    private val _options = MutableStateFlow(
-        CameraOptions(
-            haptic = prefs.getBoolean(K_HAPTIC, true),
-            autoDelayMs = prefs.getLong(K_DELAY, 1000L)
-        )
-    )
+    // المحفوظ: الاهتزازات والتأخير والعلامة المائية وزر الصوت. الباقي (الفلاش تلقائي، الذاتي مطفأ) يبدأ افتراضياً كل مرة.
+    private val _options = MutableStateFlow(loadOptions())
 
     val mode: StateFlow<ShootMode> = _mode.asStateFlow()
     val lens: StateFlow<Int> = _lens.asStateFlow()
@@ -60,6 +75,10 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     val lastPhoto: StateFlow<Uri?> = _lastPhoto.asStateFlow()
     val options: StateFlow<CameraOptions> = _options.asStateFlow()
     val analysis: StateFlow<FrameAnalysis> = _analysis.asStateFlow()
+    val ghostUri: StateFlow<Uri?> = _ghostUri.asStateFlow()
+    val ghostAlpha: StateFlow<Float> = _ghostAlpha.asStateFlow()
+    val toasts: SharedFlow<Int> = _toasts.asSharedFlow()
+    val shutterRequests: SharedFlow<Unit> = _shutter.asSharedFlow()
 
     private val whileUi = SharingStarted.WhileSubscribed(5_000)
 
@@ -71,12 +90,16 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     val level: StateFlow<LevelState> = combine(tilt, _mode) { t, m -> levelDetector.evaluate(t, m) }
         .stateIn(viewModelScope, whileUi, LevelState())
 
+    private val ctx: StateFlow<GuideCtx> = combine(_options, _lens, _mode) { o, l, m ->
+        GuideCtx(o.principle, o.scan && m == ShootMode.FLAT, l == CameraSelector.LENS_FACING_FRONT)
+    }.distinctUntilChanged().stateIn(viewModelScope, whileUi, GuideCtx())
+
     private val ticker = flow { while (true) { emit(Unit); delay(100) } }
 
-    /** التقييم الفوري بدون تأخير: يُستخدم لإلغاء عدّاد الالتقاط التلقائي فور فقدان الحالة الخضراء. */
+    /** التقييم الفوري بدون تأخير (لإلغاء عدّاد الالتقاط التلقائي فور فقدان الأخضر). */
     val rawGuidance: StateFlow<GuidanceKey?> =
-        combine(_mode, level, _analysis, _guidanceOn) { m, l, a, on ->
-            if (on) GuidanceEngine.evaluate(m, l, a) else null
+        combine(_mode, level, _analysis, _guidanceOn, ctx) { m, l, a, on, c ->
+            if (on) GuidanceEngine.evaluate(m, l, a, c) else null
         }
             .distinctUntilChanged()
             .stateIn(viewModelScope, whileUi, null)
@@ -88,14 +111,35 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .distinctUntilChanged()
             .stateIn(viewModelScope, whileUi, null)
 
+    /** اسم المبدأ/الزاوية لشارة الشاشة: مُخفَّف التواتر (كل 0.5ث) لتجنب الوميض. */
+    @OptIn(FlowPreview::class)
+    val compositionInfo: StateFlow<CompositionEngine.Info> =
+        combine(_mode, level, _analysis, ctx, _guidanceOn) { m, l, a, c, on ->
+            if (on) CompositionEngine.describe(m, l, a, c) else CompositionEngine.Info(null, null, null)
+        }
+            .sample(500)
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, whileUi, CompositionEngine.Info(null, null, null))
+
+    val docQuad: StateFlow<DocQuad?> = _analysis.map { it.doc }.distinctUntilChanged()
+        .stateIn(viewModelScope, whileUi, null)
+
     fun onAnalysis(a: FrameAnalysis) { _analysis.value = a }          // من خيط التحليل
     fun setMode(m: ShootMode) { _mode.value = m }
-    fun onPhotoSaved(uri: Uri) { _lastPhoto.value = uri }
+    fun setGhost(uri: Uri?) { _ghostUri.value = uri }
+    fun setGhostAlpha(a: Float) { _ghostAlpha.value = a.coerceIn(0.1f, 0.8f) }
 
     fun updateOptions(f: (CameraOptions) -> CameraOptions) {
         val n = f(_options.value)
         _options.value = n
-        prefs.edit().putBoolean(K_HAPTIC, n.haptic).putLong(K_DELAY, n.autoDelayMs).apply()
+        prefs.edit()
+            .putBoolean(K_HAPTIC, n.haptic)
+            .putBoolean(K_DIR, n.dirHaptic)
+            .putLong(K_DELAY, n.autoDelayMs)
+            .putBoolean(K_WM, n.watermark)
+            .putString(K_WM_STYLE, n.wmStyle.name)
+            .putString(K_VOL, n.volume.name)
+            .apply()
     }
 
     fun updatePro(f: (ProState) -> ProState) = updateOptions { it.copy(pro = f(it.pro)) }
@@ -110,11 +154,66 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         _lens.value = if (_lens.value == CameraSelector.LENS_FACING_BACK)
             CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
         _analysis.value = FrameAnalysis.EMPTY
-        updateOptions { it.copy(macro = false, flash = FlashMode.OFF) }
+        updateOptions { it.copy(macro = false) }
     }
+
+    /** يُستدعى بعد حفظ الصورة: يطبّق المسح/العلامة المائية (لو مفعّلة) خارج الخيط الرئيسي ثم يحدّث آخر صورة. */
+    fun onPhotoSaved(uri: Uri) {
+        val o = _options.value
+        val m = _mode.value
+        val scan = if (m == ShootMode.FLAT && o.scan) o.scanFilter else null
+        val wm = watermarkText(o, m)
+        if (scan == null && wm == null) { _lastPhoto.value = uri; return }
+        viewModelScope.launch(Dispatchers.Default) {
+            val out = PhotoPostProcessor.process(getApplication<Application>(), uri, wm, scan)
+            _lastPhoto.value = out
+            if (scan != null) _toasts.tryEmit(if (out != uri) R.string.scan_saved else R.string.scan_failed)
+        }
+    }
+
+    /** مفاتيح الصوت: يرجّع true لو استُهلك الحدث. */
+    fun volumeActive(): Boolean = _options.value.volume != VolumeAction.OFF
+
+    fun onVolumeKey(repeat: Int): Boolean {
+        when (_options.value.volume) {
+            VolumeAction.OFF -> return false
+            VolumeAction.SHUTTER -> if (repeat == 0) _shutter.tryEmit(Unit)
+            VolumeAction.AUTO_TOGGLE -> if (repeat == 0) updateOptions { it.copy(autoCapture = !it.autoCapture) }
+        }
+        return true
+    }
+
+    private fun watermarkText(o: CameraOptions, mode: ShootMode): String? {
+        if (!o.watermark) return null
+        val ctxApp = getApplication<Application>()
+        val date = SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale.getDefault()).format(Date())
+        val parts = when (o.wmStyle) {
+            WatermarkStyle.KADR -> listOf("Kadr")
+            WatermarkStyle.DATE -> listOf(date)
+            WatermarkStyle.MODE -> listOf(ctxApp.getString(mode.labelRes))
+            WatermarkStyle.ALL -> listOf("Kadr", ctxApp.getString(mode.labelRes), date)
+        }
+        return parts.joinToString("  •  ")
+    }
+
+    private fun loadOptions() = CameraOptions(
+        haptic = prefs.getBoolean(K_HAPTIC, true),
+        dirHaptic = prefs.getBoolean(K_DIR, false),
+        autoDelayMs = prefs.getLong(K_DELAY, 1000L),
+        watermark = prefs.getBoolean(K_WM, false),
+        wmStyle = runCatching { WatermarkStyle.valueOf(prefs.getString(K_WM_STYLE, "") ?: "") }
+            .getOrDefault(WatermarkStyle.KADR),
+        volume = runCatching { VolumeAction.valueOf(prefs.getString(K_VOL, "") ?: "") }
+            .getOrDefault(VolumeAction.OFF),
+        flash = FlashMode.AUTO
+    )
 
     private companion object {
         const val K_HAPTIC = "haptic"
+        const val K_DIR = "dir_haptic"
         const val K_DELAY = "auto_delay_ms"
+        const val K_WM = "watermark"
+        const val K_WM_STYLE = "wm_style"
+        const val K_VOL = "volume_action"
     }
 }

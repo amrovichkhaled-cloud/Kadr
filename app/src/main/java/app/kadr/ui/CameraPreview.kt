@@ -43,6 +43,7 @@ import kotlin.coroutines.resumeWithException
 fun CameraPreview(
     lens: Int,
     macro: Boolean,
+    detectDoc: Boolean,
     guidanceOn: Boolean,
     imageCapture: ImageCapture,
     onAnalysis: (FrameAnalysis) -> Unit,
@@ -66,7 +67,10 @@ fun CameraPreview(
             .build()
     }
 
-    SideEffect { analyzer.mirror = lens == CameraSelector.LENS_FACING_FRONT }
+    SideEffect {
+        analyzer.mirror = lens == CameraSelector.LENS_FACING_FRONT
+        analyzer.detectDoc = detectDoc
+    }
 
     LaunchedEffect(guidanceOn) {
         if (guidanceOn) imageAnalysis.setAnalyzer(executor, analyzer) else imageAnalysis.clearAnalyzer()

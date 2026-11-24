@@ -10,3 +10,15 @@
 ## البناء على GitHub
 ارفع المشروع على فرع main ← تبويب Actions ← "Build APK" ← افتح آخر تشغيل ← نزّل `Kadr-debug-apk` من Artifacts (ملف zip جواه app-debug.apk).
 الـ APK ده debug (موقّع بمفتاح debug تلقائي) ويتثبّت مباشرة على الموبايل بعد السماح بالتثبيت من مصدر غير معروف.
+
+## الاستبدال الكامل من Termux
+```
+pkg install -y unzip git          # مرة واحدة
+termux-setup-storage              # مرة واحدة
+cd ~/Kadr                         # مجلد الريبو المحلي
+git pull
+find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+rm -rf ~/k_tmp && mkdir ~/k_tmp && unzip -q ~/storage/downloads/Kadr.zip -d ~/k_tmp
+cp -a ~/k_tmp/Kadr/. .
+git add -A && git commit -m "Kadr v0.3" && git push
+```

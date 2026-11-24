@@ -74,4 +74,71 @@
     <string name="pro_focus">التركيز</string>
     <string name="pro_auto">تلقائي</string>
     <string name="pro_focus_value">%1$s (0 = بعيد ∞، أقصى = قريب)</string>
+
+    <!-- الإصدار 0.3 -->
+    <string name="g_pitch_toward">أمل أعلى الهاتف ناحيتك قليلاً</string>
+    <string name="g_pitch_away">أمل أعلى الهاتف بعيداً عنك قليلاً</string>
+    <string name="g_flat_top">اخفض أعلى الهاتف قليلاً</string>
+    <string name="g_flat_bottom">اخفض أسفل الهاتف قليلاً</string>
+    <string name="g_flat_left">اخفض الجانب الأيسر قليلاً</string>
+    <string name="g_flat_right">اخفض الجانب الأيمن قليلاً</string>
+    <string name="g_move_left">حرّك لليسار قليلاً</string>
+    <string name="g_move_right">حرّك لليمين قليلاً</string>
+    <string name="g_move_up">ارفع للأعلى</string>
+    <string name="g_move_down">اخفض قليلاً</string>
+    <string name="g_move_closer">قرّب</string>
+    <string name="g_move_farther">ابتعد</string>
+    <string name="g_lines_tilt">الخطوط مائلة — اضبط الميل</string>
+    <string name="g_dutch_more">ميّل الموبايل شوية</string>
+    <string name="g_dutch_less">قلّل الميل شوية</string>
+    <string name="g_angle_up">وجّه الكاميرا لفوق شوية</string>
+    <string name="g_angle_down">وجّه الكاميرا لتحت شوية</string>
+    <string name="g_eyes">في عين مقفولة — استنى لحظة</string>
+    <string name="g_doc_none">مش لاقي حواف المستند — حطه على سطح مختلف اللون</string>
+    <string name="g_doc_cropped">المستند مقصوص — ابعد شوية</string>
+    <string name="g_doc_far">قرّب من المستند</string>
+
+    <string name="p_auto">تلقائي للمبادئ</string>
+    <string name="p_off">بدون</string>
+    <string name="p_parallel">التوازي</string>
+    <string name="p_symmetry">التماثل</string>
+    <string name="p_thirds">قاعدة الأثلاث</string>
+    <string name="p_leading">الخطوط القائدة</string>
+    <string name="p_negative">الفضاء السلبي</string>
+    <string name="p_frame">إطار داخل إطار</string>
+    <string name="a_eye">مستوى العين</string>
+    <string name="a_low">زاوية منخفضة</string>
+    <string name="a_high">زاوية مرتفعة</string>
+    <string name="a_dutch">زاوية مائلة</string>
+    <string name="chip_suggest">مقترح: %s</string>
+    <string name="chip_none">بدون مبادئ</string>
+    <string name="principle_title">مبدأ التكوين</string>
+
+    <string name="scan_bw">أبيض وأسود</string>
+    <string name="scan_color">ألوان عالية</string>
+    <string name="scan_natural">طبيعي</string>
+    <string name="scan_saved">اتحفظ المسح الضوئي</string>
+    <string name="scan_failed">تعذّر معالجة المستند — اتحفظت الصورة الأصلية</string>
+    <string name="tool_scan">مسح</string>
+
+    <string name="tool_ghost">شبح</string>
+    <string name="ghost_title">لقطة مرجعية</string>
+    <string name="ghost_pick">من المعرض</string>
+    <string name="ghost_last">آخر لقطة</string>
+    <string name="ghost_clear">إزالة</string>
+    <string name="ghost_opacity">الشفافية</string>
+
+    <string name="wm_kadr">Kadr</string>
+    <string name="wm_date">التاريخ</string>
+    <string name="wm_mode">الوضع</string>
+    <string name="wm_all">الكل</string>
+    <string name="vol_off">إيقاف</string>
+    <string name="vol_shutter">التقاط</string>
+    <string name="vol_auto">الذاتي</string>
+    <string name="settings_dir_haptic">اهتزاز ناعم مع إرشاد الاتجاه</string>
+    <string name="settings_watermark">علامة مائية خفيفة على الصورة</string>
+    <string name="settings_volume">أزرار الصوت</string>
+
+    <string name="level_readout">أفقي %1$.1f° · رأسي %2$.1f°</string>
+    <string name="level_readout_flat">المحور س %1$.1f° · ص %2$.1f°</string>
 </resources>

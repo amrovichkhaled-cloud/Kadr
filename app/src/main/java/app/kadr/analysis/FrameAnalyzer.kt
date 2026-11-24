@@ -26,11 +26,13 @@ class FrameAnalyzer(
 ) : ImageAnalysis.Analyzer {
 
     @Volatile var mirror = false
+    @Volatile var detectDoc = false      // كشف حواف المستند الحي (وضع المسح فقط)
     private var lastRun = 0L
 
     private val detector = FaceDetection.getClient(
         FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+            .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
             .setMinFaceSize(0.1f)
             .build()
     )
@@ -72,12 +74,28 @@ class FrameAnalyzer(
             if (mirror) { val nl = 1f - r; r = 1f - l; l = nl }
             val cx = (l + r) / 2f
             val cy = (t + bt) / 2f
-            if (cx !in 0f..1f || cy !in 0f..1f) null else FaceBox(l, t, r, bt)
+            if (cx !in 0f..1f || cy !in 0f..1f) null else FaceBox(l, t, r, bt, eyesClosed(f, r - l))
         }
 
         val plane = image.planes[0]
         val sampler = LumaSampler(plane.buffer, plane.rowStride, plane.pixelStride, rawW, rawH, rotation)
-        val frameLuma = sampler.mean(crop.left, crop.top, crop.right, crop.bottom, 16).coerceAtLeast(0f)
+        // شبكة سطوع 80x60 بإحداثيات الشاشة (مقلوبة مع الأمامية)، كل خلية متوسط 4 عينات
+        val grid = IntArray(GW * GH)
+        val qx = cw / GW / 4f
+        val qy = ch / GH / 4f
+        for (gy in 0 until GH) {
+            val cyc = crop.top + ch * (gy + 0.5f) / GH
+            val y0 = (cyc - qy).toInt()
+            val y1 = (cyc + qy).toInt()
+            for (gx in 0 until GW) {
+                val src = if (mirror) GW - 1 - gx else gx
+                val cxc = crop.left + cw * (src + 0.5f) / GW
+                val x0 = (cxc - qx).toInt()
+                val x1 = (cxc + qx).toInt()
+                grid[gy * GW + gx] = (sampler.at(x0, y0) + sampler.at(x1, y0) + sampler.at(x0, y1) + sampler.at(x1, y1)) shr 2
+            }
+        }
+        val frameLuma = grid.sum().toFloat() / grid.size
 
         var sum = 0f; var n = 0
         for (f in faces) {
@@ -91,7 +109,17 @@ class FrameAnalyzer(
             val m = sampler.mean(l, t, r, bt, 6)
             if (m >= 0f) { sum += m; n++ }
         }
-        return FrameAnalysis(boxes, frameLuma, if (n > 0) sum / n else null)
+        val scene = SceneAnalyzer.analyze(grid, GW, GH)
+        val doc = if (detectDoc) DocumentDetector.detect(grid, GW, GH) else null
+        return FrameAnalysis(boxes, frameLuma, if (n > 0) sum / n else null, scene, doc)
+    }
+
+    /** عين واحدة على الأقل مقفولة (إغماض أو غمزة). يتجاهل الوجوه الصغيرة جداً لعدم دقة الاحتمالات. */
+    private fun eyesClosed(f: Face, widthNorm: Float): Boolean {
+        if (widthNorm < 0.08f) return false
+        val l = f.leftEyeOpenProbability
+        val r = f.rightEyeOpenProbability
+        return (l != null && l < EYE_CLOSED) || (r != null && r < EYE_CLOSED)
     }
 
     /** يحوّل مستطيل القص من إحداثيات البافر الخام لإحداثيات الصورة المعدولة (بعد التدوير). */
@@ -135,5 +163,10 @@ class FrameAnalyzer(
         }
     }
 
-    private companion object { const val MIN_INTERVAL_MS = 66L }
+    private companion object {
+        const val MIN_INTERVAL_MS = 66L
+        const val GW = 80
+        const val GH = 60
+        const val EYE_CLOSED = 0.35f
+    }
 }
