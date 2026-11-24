@@ -1,6 +1,7 @@
 package app.kadr.ui
 
 import android.content.Context
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -22,6 +23,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.kadr.analysis.FrameAnalyzer
+import app.kadr.camera.findMacroSelector
+import app.kadr.camera.ratio43Selector
+import app.kadr.camera.readCaps
+import app.kadr.model.CameraCaps
 import app.kadr.model.FrameAnalysis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -30,20 +35,24 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * معاينة CameraX ملء الشاشة. Preview + ImageCapture + ImageAnalysis في UseCaseGroup واحد بنفس الـ ViewPort،
- * فالمجال المرئي واحد والإحداثيات المحلّلة تطابق ما يراه المستخدم.
+ * معاينة CameraX. Preview + ImageCapture + ImageAnalysis في UseCaseGroup واحد بنفس الـ ViewPort (كلها 4:3)،
+ * فالمجال المرئي واحد، والصورة الملتقطة = ما تراه، وإحداثيات التحليل تطابق الشاشة.
+ * onBound: يُستدعى بعد كل ربط (تغيير العدسة/الماكرو) بالكاميرا وقدراتها وهل استُخدمت عدسة ماكرو مستقلة.
  */
 @Composable
 fun CameraPreview(
     lens: Int,
+    macro: Boolean,
     guidanceOn: Boolean,
     imageCapture: ImageCapture,
     onAnalysis: (FrameAnalysis) -> Unit,
+    onBound: (Camera, CameraCaps, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnAnalysis by rememberUpdatedState(onAnalysis)
+    val latestOnBound by rememberUpdatedState(onBound)
 
     val previewView = remember {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
@@ -52,24 +61,31 @@ fun CameraPreview(
     val analyzer = remember { FrameAnalyzer(executor) { latestOnAnalysis(it) } }
     val imageAnalysis = remember {
         ImageAnalysis.Builder()
+            .setResolutionSelector(ratio43Selector())
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
     }
 
     SideEffect { analyzer.mirror = lens == CameraSelector.LENS_FACING_FRONT }
 
-    // لما التوجيه يتقفل نوقف التحليل بالكامل (توفير بطارية)
     LaunchedEffect(guidanceOn) {
         if (guidanceOn) imageAnalysis.setAnalyzer(executor, analyzer) else imageAnalysis.clearAnalyzer()
     }
 
-    LaunchedEffect(lens) {
+    LaunchedEffect(lens, macro) {
         val provider = context.awaitCameraProvider()
-        val selector = CameraSelector.Builder().requireLensFacing(lens).build()
+        var selector = CameraSelector.Builder().requireLensFacing(lens).build()
+        var dedicated = false
+        if (macro && lens == CameraSelector.LENS_FACING_BACK) {
+            findMacroSelector(provider)?.let { selector = it; dedicated = true }
+        }
         if (!provider.hasCamera(selector)) return@LaunchedEffect
         val viewPort = previewView.awaitViewPort()
 
-        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        val preview = Preview.Builder()
+            .setResolutionSelector(ratio43Selector())
+            .build()
+            .also { it.setSurfaceProvider(previewView.surfaceProvider) }
         val group = UseCaseGroup.Builder()
             .setViewPort(viewPort)
             .addUseCase(preview)
@@ -78,7 +94,8 @@ fun CameraPreview(
             .build()
 
         provider.unbindAll()
-        provider.bindToLifecycle(lifecycleOwner, selector, group)   // CameraX يتولى فتح/إغلاق الكاميرا مع الـ Lifecycle
+        val camera = provider.bindToLifecycle(lifecycleOwner, selector, group)
+        latestOnBound(camera, readCaps(camera), dedicated)
     }
 
     DisposableEffect(Unit) {
@@ -100,7 +117,6 @@ private suspend fun Context.awaitCameraProvider(): ProcessCameraProvider =
         }, ContextCompat.getMainExecutor(this))
     }
 
-/** الـ viewPort بيكون null لحد ما الـ PreviewView يتقاس ويتربط بالشاشة. */
 private suspend fun PreviewView.awaitViewPort(): ViewPort {
     var vp: ViewPort? = viewPort
     while (vp == null) {

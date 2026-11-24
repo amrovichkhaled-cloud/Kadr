@@ -35,4 +35,43 @@
     <string name="perm_body">Kadr بيحلّل الصورة على جهازك فقط عشان يوجّهك قبل التصوير، ومفيش أي بيانات بتتبعت لأي مكان.</string>
     <string name="perm_grant">السماح بالكاميرا</string>
     <string name="perm_settings">فتح الإعدادات</string>
+
+    <!-- الإصدار 0.2 -->
+    <string name="g_center">وسّط وجهك في الكادر</string>
+    <string name="g_group_center">وسّط المجموعة في الكادر</string>
+    <string name="g_few_faces">مش باين غير وجه واحد — ضم الباقي</string>
+
+    <string name="flash_off">إيقاف</string>
+    <string name="flash_torch">كشاف</string>
+    <string name="flash_auto">تلقائي</string>
+    <string name="flash_unavailable">الفلاش مش متاح على الكاميرا دي</string>
+
+    <string name="wb_auto">تلقائي</string>
+    <string name="wb_daylight">نهار</string>
+    <string name="wb_cloudy">غائم</string>
+    <string name="wb_incandescent">دافئ</string>
+    <string name="wb_fluorescent">فلورسنت</string>
+
+    <string name="tool_macro">ماكرو</string>
+    <string name="tool_auto_capture">ذاتي</string>
+    <string name="tool_pro">Pro</string>
+    <string name="tool_settings">إعدادات</string>
+    <string name="s_seconds">%s ث</string>
+
+    <string name="macro_dedicated">اتفعّلت عدسة الماكرو</string>
+    <string name="macro_fallback">جهازك مفيش فيه عدسة ماكرو مستقلة — هستخدم أقرب تركيز متاح</string>
+    <string name="macro_front">الماكرو متاح للكاميرا الخلفية بس</string>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_haptic">اهتزاز خفيف عند «الكادر تمام»</string>
+    <string name="settings_done">تم</string>
+
+    <string name="pro_title">إعدادات احترافية</string>
+    <string name="pro_smart">ضبط تلقائي ذكي مستمر</string>
+    <string name="pro_exposure">التعريض</string>
+    <string name="pro_shutter">سرعة الغالق</string>
+    <string name="pro_wb">توازن الأبيض</string>
+    <string name="pro_focus">التركيز</string>
+    <string name="pro_auto">تلقائي</string>
+    <string name="pro_focus_value">%1$s (0 = بعيد ∞، أقصى = قريب)</string>
 </resources>
