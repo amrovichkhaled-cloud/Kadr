@@ -173,14 +173,12 @@ private fun reasonRes(r: Reason): Int = when (r) {
 /** يختار الصياغة التنفيذية حسب المبدأ الذي ينتمي إليه التوجيه؛ وإلا النص العام للمفتاح. */
 @Composable
 private fun guidanceText(k: GuidanceKey, p: Principle?): String {
-    fun dir(): String = stringResource(
-        when (k) {
-            GuidanceKey.MOVE_LEFT -> R.string.dir_left
-            GuidanceKey.MOVE_RIGHT -> R.string.dir_right
-            GuidanceKey.MOVE_UP -> R.string.dir_up
-            else -> R.string.dir_down
-        }
-    )
+    val dirRes = when (k) {
+        GuidanceKey.MOVE_LEFT -> R.string.dir_left
+        GuidanceKey.MOVE_RIGHT -> R.string.dir_right
+        GuidanceKey.MOVE_UP -> R.string.dir_up
+        else -> R.string.dir_down
+    }
     val isMove = k == GuidanceKey.MOVE_LEFT || k == GuidanceKey.MOVE_RIGHT || k == GuidanceKey.MOVE_UP || k == GuidanceKey.MOVE_DOWN
     if (isMove) {
         val t = when (p) {
@@ -191,7 +189,7 @@ private fun guidanceText(k: GuidanceKey, p: Principle?): String {
             Principle.LEADING -> R.string.coach_leading
             else -> null
         }
-        if (t != null) return stringResource(t, dir())
+        if (t != null) return stringResource(t, stringResource(dirRes))
     }
     val res = when {
         k == GuidanceKey.LINES_TILT && p == Principle.PARALLEL -> R.string.coach_lines_tilt

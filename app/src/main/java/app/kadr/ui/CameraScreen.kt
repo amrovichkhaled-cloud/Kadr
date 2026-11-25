@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import android.net.Uri
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.os.SystemClock
 import android.util.Size
 import android.widget.Toast
@@ -58,6 +60,7 @@ import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -136,6 +139,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     var macroDedicated by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
     var showSettings by remember { mutableStateOf(false) }
+    var showStudio by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
     var fired by remember { mutableStateOf(false) }
     var autoProgress by remember { mutableFloatStateOf(0f) }
@@ -417,6 +421,15 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = shutterFlash.value }.background(Color.White))
         }
 
+        // ---- طبقة شفافة: اللمس في أي مكان فاضي يقفل اللوح المفتوح (الإعدادات محفوظة لحظيًا) ----
+        if (panel != Panel.NONE) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { panel = Panel.NONE } }
+            )
+        }
+
         // ---- الشريط العلوي: فلاش · هوية · إعدادات ----
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).height(44.dp),
@@ -453,6 +466,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, bottom = with(dm) { dockPx.toDp() } + 8.dp)
             .heightIn(max = 380.dp)
+            .pointerInput(Unit) { detectTapGestures { } } // اللمس داخل اللوح ما يقفلوش
         when (panel) {
             Panel.PRO -> ProPanel(pro = options.pro, caps = caps, onChange = vm::updatePro, modifier = panelModifier)
             Panel.GHOST -> GhostPanel(
@@ -578,6 +592,12 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                     onClick = { panel = if (panel == Panel.GHOST) Panel.NONE else Panel.GHOST }
                 )
                 ToolButton(
+                    icon = Icons.Rounded.HighQuality,
+                    label = stringResource(R.string.tool_studio),
+                    active = showStudio,
+                    onClick = { panel = Panel.NONE; showStudio = true }
+                )
+                ToolButton(
                     icon = Icons.Rounded.Tune,
                     label = stringResource(R.string.tool_pro),
                     active = panel == Panel.PRO,
@@ -606,6 +626,10 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 }
             )
         }
+    }
+
+    if (showStudio) {
+        StudioDialog(lastPhoto = shownPhoto ?: lastPhoto, onDismiss = { showStudio = false })
     }
 
     if (showSettings) {
