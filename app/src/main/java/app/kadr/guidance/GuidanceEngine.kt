@@ -12,10 +12,20 @@ import kotlin.math.max
 import kotlin.math.min
 
 data class GuideCtx(
-    val principle: Principle = Principle.AUTO,
+    val principles: Set<Principle> = setOf(Principle.AUTO),
     val scan: Boolean = false,       // مسح مستندات فعّال (يُؤخذ فقط في وضع المسطح)
-    val front: Boolean = false
-)
+    val front: Boolean = false,
+    /** المبدأ الذي ثبّته التتبّع الزمني في الوضع التلقائي (null = لا اقتراح). */
+    val autoLock: Principle? = null
+) {
+    val isOff: Boolean get() = Principle.OFF in principles
+    val isAuto: Boolean get() = !isOff && Principle.AUTO in principles
+    val manual: List<Principle> get() = principles.filter { it != Principle.AUTO && it != Principle.OFF }
+    val pinnedAngle: Principle? get() = manual.firstOrNull { it.isAngle }
+    val dutch: Boolean get() = pinnedAngle == Principle.DUTCH
+    val fixedAngle: Principle? get() = pinnedAngle?.takeIf { it != Principle.DUTCH }
+    val comps: List<Principle> get() = if (isAuto) listOfNotNull(autoLock) else manual.filter { it.isComposition }
+}
 
 /**
  * دالة نقية: (الوضع + الاتزان المزدوج + تحليل الإطار + السياق) -> أهم نصيحة، أو GOOD لو الكادر مثالي،
@@ -41,8 +51,8 @@ object GuidanceEngine {
         val c = ArrayList<GuidanceKey>(6)
         val faceMode = mode != ShootMode.FLAT
         val scanMode = mode == ShootMode.FLAT && ctx.scan
-        val dutch = faceMode && ctx.principle == Principle.DUTCH
-        val anglePinned = faceMode && ctx.principle.isAngle && ctx.principle != Principle.DUTCH
+        val dutch = faceMode && ctx.dutch
+        val anglePinned = faceMode && ctx.fixedAngle != null
 
         if (faceMode) {
             if (a.faces.isNotEmpty()) faceRules(mode, a.faces, c)
@@ -81,7 +91,7 @@ object GuidanceEngine {
             else if (d.areaFrac < 0.35f) c += DOC_FAR
         }
 
-        if (faceMode) CompositionEngine.hint(mode, level, a, ctx)?.let { c += it }
+        if (faceMode) CompositionEngine.hint(mode, level, a, ctx)?.let { c += it.first }
 
         c.minByOrNull { it.priority }?.let { return it }
 
@@ -90,11 +100,7 @@ object GuidanceEngine {
             !level.valid -> false
             mode == ShootMode.FLAT -> if (scanMode) level.offsetDeg < SCAN_FLAT_OK_DEG else level.isLevel
             else -> {
-                val rollOk = if (dutch) abs(level.offsetDeg) in 8f..25f else level.rollOk
-                val pitchOk = if (anglePinned) {
-                    CompositionEngine.angleOk(ctx.principle, CompositionEngine.pitchUp(level, ctx.front))
-                } else level.pitchOk
-                rollOk && pitchOk
+                CompositionEngine.rollOk(level, ctx) && CompositionEngine.pitchOk(level, ctx)
             }
         }
         val docOk = !scanMode || a.doc != null

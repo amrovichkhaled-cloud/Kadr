@@ -7,19 +7,21 @@ import android.os.SystemClock
 import androidx.camera.core.CameraSelector
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import app.kadr.guidance.CompositionEngine
+import app.kadr.guidance.CoachTracker
 import app.kadr.guidance.GuidanceEngine
 import app.kadr.guidance.GuidanceThrottler
 import app.kadr.guidance.GuideCtx
 import app.kadr.guidance.LevelDetector
 import app.kadr.imaging.PhotoPostProcessor
 import app.kadr.model.CameraOptions
+import app.kadr.model.CoachState
 import app.kadr.model.DeviceTilt
 import app.kadr.model.DocQuad
 import app.kadr.model.FlashMode
 import app.kadr.model.FrameAnalysis
 import app.kadr.model.GuidanceKey
 import app.kadr.model.LevelState
+import app.kadr.model.Principle
 import app.kadr.model.ProState
 import app.kadr.model.ShootMode
 import app.kadr.model.VolumeAction
@@ -60,6 +62,8 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     private val shake = ShakeGuard(app)
     private val processLock = Mutex()
     private val throttler = GuidanceThrottler()
+    private val coachTracker = CoachTracker()
+    private val _epoch = MutableStateFlow(0)      // يزيد عند تبديل الوضع/العدسة فيبدأ المدرّب ذاكرته من جديد
 
     private val _mode = MutableStateFlow(ShootMode.AUTO)
     private val _lens = MutableStateFlow(CameraSelector.LENS_FACING_BACK)
@@ -95,8 +99,35 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     val level: StateFlow<LevelState> = combine(tilt, _mode) { t, m -> levelDetector.evaluate(t, m) }
         .stateIn(viewModelScope, whileUi, LevelState())
 
-    private val ctx: StateFlow<GuideCtx> = combine(_options, _lens, _mode) { o, l, m ->
-        GuideCtx(o.principle, o.scan && m == ShootMode.FLAT, l == CameraSelector.LENS_FACING_FRONT)
+    private var coachEpochSeen = 0
+
+    private data class CoachCfg(
+        val mode: ShootMode, val front: Boolean, val opts: CameraOptions, val on: Boolean, val epoch: Int
+    )
+
+    /** المدرّب البصري: هندسة مُنعَّمة + اقتراح تلقائي مُثبَّت (ثقة عالية + Hysteresis) + نتائج المبادئ المختارة. ≈12 تحديث/ث. */
+    @OptIn(FlowPreview::class)
+    val coach: StateFlow<CoachState> = combine(
+        combine(_mode, _lens, _options, _guidanceOn, _epoch) { m, l, o, on, e ->
+            CoachCfg(m, l == CameraSelector.LENS_FACING_FRONT, o, on, e)
+        },
+        level, _analysis
+    ) { cfg, l, a -> Triple(cfg, l, a) }
+        .sample(80)
+        .map { (cfg, l, a) ->
+            if (!cfg.on) {
+                coachTracker.reset(); CoachState()
+            } else {
+                if (cfg.epoch != coachEpochSeen) { coachTracker.reset(); coachEpochSeen = cfg.epoch }
+                val c = GuideCtx(cfg.opts.principles, cfg.opts.scan && cfg.mode == ShootMode.FLAT, cfg.front)
+                coachTracker.update(cfg.mode, l, a, c, SystemClock.elapsedRealtime())
+            }
+        }
+        .stateIn(viewModelScope, whileUi, CoachState())
+    private val autoLock = coach.map { it.autoLock }.distinctUntilChanged()
+
+    private val ctx: StateFlow<GuideCtx> = combine(_options, _lens, _mode, autoLock) { o, l, m, lock ->
+        GuideCtx(o.principles, o.scan && m == ShootMode.FLAT, l == CameraSelector.LENS_FACING_FRONT, lock)
     }.distinctUntilChanged().stateIn(viewModelScope, whileUi, GuideCtx())
 
     private val ticker = flow { while (true) { emit(Unit); delay(100) } }
@@ -116,21 +147,12 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .distinctUntilChanged()
             .stateIn(viewModelScope, whileUi, null)
 
-    /** اسم المبدأ/الزاوية لشارة الشاشة: مُخفَّف التواتر (كل 0.5ث) لتجنب الوميض. */
-    @OptIn(FlowPreview::class)
-    val compositionInfo: StateFlow<CompositionEngine.Info> =
-        combine(_mode, level, _analysis, ctx, _guidanceOn) { m, l, a, c, on ->
-            if (on) CompositionEngine.describe(m, l, a, c) else CompositionEngine.Info(null, null, null)
-        }
-            .sample(500)
-            .distinctUntilChanged()
-            .stateIn(viewModelScope, whileUi, CompositionEngine.Info(null, null, null))
-
     val docQuad: StateFlow<DocQuad?> = _analysis.map { it.doc }.distinctUntilChanged()
         .stateIn(viewModelScope, whileUi, null)
 
     fun onAnalysis(a: FrameAnalysis) { _analysis.value = a }          // من خيط التحليل
-    fun setMode(m: ShootMode) { _mode.value = m }
+    fun setMode(m: ShootMode) { _mode.value = m; _epoch.value++ }
+    fun togglePrinciple(p: Principle) = updateOptions { it.copy(principles = Principle.toggle(it.principles, p)) }
     fun setGhost(uri: Uri?) { _ghostUri.value = uri }
     fun setGhostAlpha(a: Float) { _ghostAlpha.value = a.coerceIn(0.1f, 0.8f) }
 
@@ -162,6 +184,7 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         _lens.value = if (_lens.value == CameraSelector.LENS_FACING_BACK)
             CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
         _analysis.value = FrameAnalysis.EMPTY
+        _epoch.value++
         updateOptions { it.copy(macro = false) }
     }
 

@@ -22,3 +22,11 @@ rm -rf ~/k_tmp && mkdir ~/k_tmp && unzip -q ~/storage/downloads/Kadr.zip -d ~/k_
 cp -a ~/k_tmp/Kadr/. .
 git add -A && git commit -m "Kadr v0.3" && git push
 ```
+
+## v0.5 — المدرّب البصري + واجهة جديدة
+- `analysis/GeometryAnalyzer.kt`: خطوط (Hough خفيف)، إطار محيط، خريطة فراغ.
+- `guidance/CoachTracker.kt`: تنعيم زمني + اقتراح تلقائي بعتبة ثقة 0.72 وHysteresis (ثوابت أسفل الملف).
+- `guidance/CompositionEngine.kt`: تقييم كل مبدأ مختار + دمج حتى 3 مبادئ.
+- `ui/CoachOverlay.kt` (الرسم) · `ui/CoachHud.kt` (الجملة والشارات) · `ui/Design.kt` (ضغط/زجاج) · `ui/Theme.kt`.
+- خط مخصص اختياري: ضع `kadr_sans_regular/medium/bold.ttf` في `res/font` (مثلاً IBM Plex Sans Arabic).
+- الأيقونة: `icon/kadr_icon.svg` + drawables التكيفية.

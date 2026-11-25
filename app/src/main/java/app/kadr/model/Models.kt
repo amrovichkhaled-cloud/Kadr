@@ -31,6 +31,31 @@ enum class Principle(@StringRes val labelRes: Int) {
     EYE(R.string.a_eye), LOW(R.string.a_low), HIGH(R.string.a_high), DUTCH(R.string.a_dutch);
 
     val isAngle: Boolean get() = this == EYE || this == LOW || this == HIGH || this == DUTCH
+    val isComposition: Boolean get() = !isAngle && this != AUTO && this != OFF
+
+    /** مبدآن لا يجتمعان: الأثلاث (عنصر خارج المنتصف) ضد التماثل (منتصف)، والإطار ضد الفضاء السلبي. */
+    private fun clashes(o: Principle) =
+        (this == THIRDS && o == SYMMETRY) || (this == SYMMETRY && o == THIRDS) ||
+            (this == FRAME && o == NEGATIVE) || (this == NEGATIVE && o == FRAME)
+
+    companion object {
+        const val MAX_COMBO = 3
+
+        /** اختيار متعدد: تلقائي/بدون حصريان، زاوية واحدة فقط، التعارضات تُستبدل، وحد أقصى 3. */
+        fun toggle(cur: Set<Principle>, p: Principle): Set<Principle> {
+            if (p == AUTO || p == OFF) return setOf(p)
+            val base = cur.filter { it != AUTO && it != OFF }.toMutableList()
+            if (p in base) {
+                base.remove(p)
+                return if (base.isEmpty()) setOf(AUTO) else base.toSet()
+            }
+            if (p.isAngle) base.removeAll { it.isAngle }
+            base.removeAll { it.clashes(p) }
+            while (base.size >= MAX_COMBO) base.removeAt(0)
+            base += p
+            return base.toSet()
+        }
+    }
 }
 
 enum class ScanFilter(@StringRes val labelRes: Int) {
@@ -64,7 +89,7 @@ data class CameraOptions(
     val autoDelayMs: Long = 1000L,
     val haptic: Boolean = true,
     val dirHaptic: Boolean = false,
-    val principle: Principle = Principle.AUTO,
+    val principles: Set<Principle> = setOf(Principle.AUTO),
     val scan: Boolean = false,
     val scanFilter: ScanFilter = ScanFilter.BW,
     val watermark: Boolean = false,
@@ -145,7 +170,8 @@ data class FrameAnalysis(
     val frameLuma: Float = 128f,
     val faceLuma: Float? = null,
     val scene: SceneStats? = null,
-    val doc: DocQuad? = null
+    val doc: DocQuad? = null,
+    val geo: SceneGeometry? = null
 ) {
     companion object { val EMPTY = FrameAnalysis() }
 }

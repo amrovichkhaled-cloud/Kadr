@@ -153,4 +153,41 @@
     <string name="ae_af_unlocked">اتفتح القفل</string>
     <string name="pro_kelvin">درجة حرارة اللون (تقريبية)</string>
     <string name="best_shot_failed">تعذّر حفظ اللقطة الأنقى</string>
+
+    <!-- الإصدار 0.5: المدرّب البصري -->
+    <string name="badge_auto">تلقائي</string>
+    <string name="badge_auto_idle">تلقائي · يراقب المشهد</string>
+    <string name="principle_count">%1$d من %2$d</string>
+    <string name="principle_hint">اختر مبدأً أو ادمج حتى ٣ مبادئ متوافقة. الأثلاث لا تجتمع مع التماثل، والإطار لا يجتمع مع الفضاء السلبي.</string>
+    <string name="principle_sec_comp">مبادئ التكوين</string>
+    <string name="principle_sec_angle">زاوية التصوير (واحدة)</string>
+    <string name="tool_principles">المبادئ</string>
+
+    <string name="why_leading">رصدت خطوطاً تقود العين نحو عمق المشهد</string>
+    <string name="why_parallel">رصدت خطوطاً مستقيمة متوازية في المشهد</string>
+    <string name="why_symmetry">المشهد متوازن على جانبي المحور</string>
+    <string name="why_frame">عنصر محاط بإطار طبيعي يبرزه</string>
+    <string name="why_negative">مساحة فارغة واسعة تُبرز العنصر المنفرد</string>
+    <string name="why_thirds_face">وجه في الكادر — موضعه الأجمل عند نقطة تقاطع</string>
+    <string name="why_thirds_subject">عنصر واضح يستحق موضعاً على نقطة تقاطع</string>
+    <string name="why_low_tall">خطوط رأسية شاهقة — الزاوية المنخفضة تزيدها مهابة</string>
+    <string name="why_low">زاوية منخفضة — تمنح العنصر قوة وحضوراً</string>
+    <string name="why_high">زاوية مرتفعة — تُظهر التفاصيل والسياق بوضوح</string>
+    <string name="why_dutch">ميل متعمد — يضيف حركة وتوتراً للمشهد</string>
+
+    <string name="dir_left">لليسار</string>
+    <string name="dir_right">لليمين</string>
+    <string name="dir_up">لأعلى</string>
+    <string name="dir_down">لأسفل</string>
+    <string name="coach_thirds">حرّك الكاميرا قليلاً %1$s لوضع العنصر على نقطة التقاطع</string>
+    <string name="coach_symmetry">حرّك الكاميرا قليلاً %1$s لتتوسط المحور وتتطابق الجهتان</string>
+    <string name="coach_frame">حرّك الكاميرا قليلاً %1$s لوضع العنصر داخل الإطار</string>
+    <string name="coach_negative">حرّك الكاميرا قليلاً %1$s لعزل العنصر في الفضاء الفارغ</string>
+    <string name="coach_negative_far">ابتعد قليلاً ليأخذ العنصر مساحته في الفراغ</string>
+    <string name="coach_leading">حرّك الكاميرا قليلاً %1$s لتقود الخطوط العين نحو العنصر</string>
+    <string name="coach_lines_tilt">عدّل ميل الهاتف حتى تتطابق الخطوط مع الإطار</string>
+    <string name="coach_low_up">ارفع مقدمة الهاتف لأعلى لتحقيق الزاوية المنخفضة</string>
+    <string name="coach_high_down">اخفض مقدمة الهاتف لأسفل لتحقيق الزاوية المرتفعة</string>
+    <string name="coach_eye_up">ارفع مقدمة الهاتف قليلاً إلى مستوى العين</string>
+    <string name="coach_eye_down">اخفض مقدمة الهاتف قليلاً إلى مستوى العين</string>
 </resources>

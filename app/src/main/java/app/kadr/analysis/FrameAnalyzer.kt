@@ -111,7 +111,8 @@ class FrameAnalyzer(
         }
         val scene = SceneAnalyzer.analyze(grid, GW, GH)
         val doc = if (detectDoc) DocumentDetector.detect(grid, GW, GH) else null
-        return FrameAnalysis(boxes, frameLuma, if (n > 0) sum / n else null, scene, doc)
+        val geo = GeometryAnalyzer.analyze(grid, GW, GH, scene.framed)
+        return FrameAnalysis(boxes, frameLuma, if (n > 0) sum / n else null, scene, doc, geo)
     }
 
     /** عين واحدة على الأقل مقفولة (إغماض أو غمزة). يتجاهل الوجوه الصغيرة جداً لعدم دقة الاحتمالات. */

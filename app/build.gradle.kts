@@ -12,8 +12,8 @@ android {
         applicationId = "app.kadr"
         minSdk = 29          // MediaStore بدون إذن تخزين + أيقونة متكيفة
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
     }
 
     buildTypes {

@@ -1,6 +1,17 @@
 package app.kadr.ui
 
 import android.content.Intent
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Size
@@ -115,7 +126,8 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     val raw by vm.rawGuidance.collectAsStateWithLifecycle()
     val lastPhoto by vm.lastPhoto.collectAsStateWithLifecycle()
     val options by vm.options.collectAsStateWithLifecycle()
-    val compInfo by vm.compositionInfo.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    val dm = LocalDensity.current
     val ghostUri by vm.ghostUri.collectAsStateWithLifecycle()
     val ghostAlpha by vm.ghostAlpha.collectAsStateWithLifecycle()
 
@@ -140,6 +152,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     var ghostBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var thumbCenter by remember { mutableStateOf(Offset.Zero) }
+    var dockPx by remember { mutableStateOf(0) }
 
     // أنيميشن: وميض الغالق، نبضة زر الالتقاط، طيران الصورة نحو المعرض، نبضة الصورة المصغّرة
     val shutterFlash = remember { Animatable(0f) }
@@ -230,7 +243,12 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     LaunchedEffect(guidance) {
         val g = guidance
         if (g == GuidanceKey.GOOD && options.haptic) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            // مع مبادئ مرسومة: نقرة «تأكيد» أوضح مرافقة للنبضة الخضراء، وإلا الاهتزاز الخفيف المعتاد
+            if (vm.coach.value.drawn.isNotEmpty()) {
+                view.performHapticFeedback(
+                    if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+                )
+            } else haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         } else if (options.dirHaptic && isDirection(g)) {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
@@ -300,8 +318,16 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             .background(Color.Black)
             .onSizeChanged { rootSize = it }
     ) {
-        // المعاينة 4:3 كاملة بدون قص = أعلى استفادة من المستشعر وصورة مطابقة لما تراه
-        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).align(Alignment.Center)) {
+        // المعاينة 4:3 كاملة بدون قص تحت الشريط العلوي مباشرة؛ على الشاشات القصيرة يطفو الدوك السفلي الزجاجي فوق طرفها
+        Box(
+            Modifier
+                .statusBarsPadding()
+                .padding(top = 60.dp)
+                .fillMaxWidth()
+                .aspectRatio(3f / 4f)
+                .align(Alignment.TopCenter)
+                .clip(RoundedCornerShape(26.dp))
+        ) {
             CameraPreview(
                 lens = lens,
                 macro = options.macro && !isFront,
@@ -366,126 +392,67 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 modifier = Modifier.fillMaxSize()
             )
             if (guidanceOn) {
+                // الدليل البصري للمبادئ (تحت الميزان) ثم الميزان ثنائي المحور ثم جملة التنفيذ والشارات
+                if (mode != ShootMode.FLAT) {
+                    CoachOverlay(
+                        coachFlow = vm.coach, levelFlow = vm.level, arrow = guidance,
+                        good = guidance == GuidanceKey.GOOD
+                    )
+                }
                 GuideOverlay(
                     mode = mode, tiltFlow = vm.tilt, levelFlow = vm.level, docFlow = vm.docQuad,
-                    arrow = guidance, showDoc = scanActive
+                    coachFlow = vm.coach, showDoc = scanActive,
+                    showGrid = Principle.THIRDS !in options.principles || options.principles.contains(Principle.AUTO)
                 )
-                PrincipleChip(
-                    info = compInfo, pinned = options.principle,
-                    onClick = { panel = if (panel == Panel.PRINCIPLE) Panel.NONE else Panel.PRINCIPLE },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
-                )
+                if (mode != ShootMode.FLAT) {
+                    CoachHud(
+                        coachFlow = vm.coach, guidance = guidance, selected = options.principles,
+                        onOpenPanel = { panel = if (panel == Panel.PRINCIPLE) Panel.NONE else Panel.PRINCIPLE }
+                    )
+                } else {
+                    GuidancePill(guidance, null, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+                }
             }
             // وميض الغالق (يُقرأ وقت الرسم فقط)
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = shutterFlash.value }.background(Color.White))
         }
 
-        Column(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        // ---- الشريط العلوي: فلاش · هوية · إعدادات ----
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).height(44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            ModeBar(selected = mode, onSelect = vm::setMode)
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                ToolButton(
-                    icon = when (options.flash) {
-                        FlashMode.OFF -> Icons.Rounded.FlashOff
-                        FlashMode.TORCH -> Icons.Rounded.FlashOn
-                        FlashMode.AUTO -> Icons.Rounded.FlashAuto
-                    },
-                    label = stringResource(options.flash.labelRes),
-                    active = options.flash != FlashMode.OFF,
-                    dim = !caps.hasFlash,
-                    onClick = {
-                        if (!caps.hasFlash) toast(R.string.flash_unavailable)
-                        else vm.updateOptions { it.copy(flash = FlashMode.entries[(it.flash.ordinal + 1) % FlashMode.entries.size]) }
-                    }
-                )
-                ToolButton(
-                    icon = Icons.Rounded.FilterVintage,
-                    label = stringResource(R.string.tool_macro),
-                    active = options.macro,
-                    onClick = {
-                        if (isFront) toast(R.string.macro_front)
-                        else vm.updateOptions { it.copy(macro = !it.macro) }
-                    }
-                )
-                ToolButton(
-                    icon = Icons.Rounded.AutoFixHigh,
-                    label = stringResource(R.string.tool_enhance),
-                    active = options.enhance,
-                    onClick = { vm.updateOptions { it.copy(enhance = !it.enhance) } }
-                )
-                ToolButton(
-                    icon = Icons.Rounded.HdrOn,
-                    label = stringResource(R.string.tool_hdr),
-                    active = options.hdr,
-                    onClick = { vm.updateOptions { it.copy(hdr = !it.hdr) } }
-                )
-                ToolButton(
-                    icon = Icons.Rounded.BurstMode,
-                    label = stringResource(R.string.tool_best),
-                    active = options.bestShot,
-                    onClick = { vm.updateOptions { it.copy(bestShot = !it.bestShot) } }
-                )
-                ToolButton(
-                    icon = Icons.Rounded.Timer,
-                    label = if (options.autoCapture) stringResource(R.string.s_seconds, formatSeconds(options.autoDelayMs))
-                    else stringResource(R.string.tool_auto_capture),
-                    active = options.autoCapture,
-                    onClick = { vm.updateOptions { it.copy(autoCapture = !it.autoCapture) } }
-                )
-                if (mode == ShootMode.FLAT) {
-                    ToolButton(
-                        icon = Icons.Rounded.Description,
-                        label = stringResource(R.string.tool_scan),
-                        active = options.scan,
-                        onClick = { vm.updateOptions { it.copy(scan = !it.scan) } }
-                    )
+            GlassPill(
+                icon = when (options.flash) {
+                    FlashMode.OFF -> Icons.Rounded.FlashOff
+                    FlashMode.TORCH -> Icons.Rounded.FlashOn
+                    FlashMode.AUTO -> Icons.Rounded.FlashAuto
+                },
+                label = stringResource(options.flash.labelRes),
+                active = options.flash != FlashMode.OFF,
+                dim = !caps.hasFlash,
+                onClick = {
+                    if (!caps.hasFlash) toast(R.string.flash_unavailable)
+                    else vm.updateOptions { it.copy(flash = FlashMode.entries[(it.flash.ordinal + 1) % FlashMode.entries.size]) }
                 }
-                ToolButton(
-                    icon = Icons.Rounded.Layers,
-                    label = stringResource(R.string.tool_ghost),
-                    active = ghostUri != null,
-                    onClick = { panel = if (panel == Panel.GHOST) Panel.NONE else Panel.GHOST }
-                )
-                ToolButton(
-                    icon = Icons.Rounded.Tune,
-                    label = stringResource(R.string.tool_pro),
-                    active = panel == Panel.PRO,
-                    onClick = { panel = if (panel == Panel.PRO) Panel.NONE else Panel.PRO }
-                )
-                ToolButton(
-                    icon = Icons.Rounded.Settings,
-                    label = stringResource(R.string.tool_settings),
-                    active = false,
-                    onClick = { showSettings = true }
-                )
-            }
-            if (options.autoCapture) {
-                Spacer(Modifier.height(8.dp))
-                DelayChips(options.autoDelayMs, onSelect = { ms -> vm.updateOptions { it.copy(autoDelayMs = ms) } })
-            }
-            if (scanActive) {
-                Spacer(Modifier.height(8.dp))
-                OptionChips(
-                    items = ScanFilter.entries, selected = options.scanFilter,
-                    label = { stringResource(it.labelRes) },
-                    onSelect = { f -> vm.updateOptions { it.copy(scanFilter = f) } }
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            if (guidanceOn) GuidancePill(guidance)
+            )
+            Text(
+                "Kadr", color = Color.White.copy(alpha = 0.92f),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
+            )
+            GlassCircleButton(
+                onClick = { showSettings = true },
+                description = stringResource(R.string.tool_settings), size = 44
+            ) { Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) }
         }
 
+        // ---- الألواح: فوق الدوك مباشرة ----
         val panelModifier = Modifier
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, bottom = 128.dp)
-            .heightIn(max = 340.dp)
+            .padding(start = 12.dp, end = 12.dp, bottom = with(dm) { dockPx.toDp() } + 8.dp)
+            .heightIn(max = 380.dp)
         when (panel) {
             Panel.PRO -> ProPanel(pro = options.pro, caps = caps, onChange = vm::updatePro, modifier = panelModifier)
             Panel.GHOST -> GhostPanel(
@@ -497,8 +464,8 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 modifier = panelModifier
             )
             Panel.PRINCIPLE -> PrinciplePanel(
-                selected = options.principle,
-                onSelect = { p -> vm.updateOptions { it.copy(principle = p) } },
+                selected = options.principles,
+                onToggle = vm::togglePrinciple,
                 modifier = panelModifier
             )
             Panel.NONE -> Unit
@@ -527,27 +494,118 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             )
         }
 
-        BottomControls(
-            shownPhoto = shownPhoto,
-            guidanceOn = guidanceOn,
-            autoProgress = { autoProgress },
-            shutterScale = { shutterScale.value },
-            thumbScale = { thumbPulse.value },
-            onThumbPositioned = { thumbCenter = it },
-            onShutter = { capture(false) },
-            onShutterLong = { capture(true) },
-            onFlip = vm::flipCamera,
-            onToggleGuidance = vm::toggleGuidance,
-            onOpenPhoto = {
-                val intent = (shownPhoto ?: lastPhoto)?.let {
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(it, "image/*")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
-                runCatching { context.startActivity(intent) }
-            },
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)
-        )
+        // ---- الدوك السفلي (في متناول الإبهام): سياق ← الأوضاع ← الأدوات ← الغالق ----
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f), Color.Black)))
+                .navigationBarsPadding()
+                .padding(top = 18.dp, bottom = 12.dp)
+                .onSizeChanged { dockPx = it.height },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (options.autoCapture) {
+                DelayChips(options.autoDelayMs, onSelect = { ms -> vm.updateOptions { it.copy(autoDelayMs = ms) } })
+            }
+            if (scanActive) {
+                OptionChips(
+                    items = ScanFilter.entries, selected = options.scanFilter,
+                    label = { stringResource(it.labelRes) },
+                    onSelect = { f -> vm.updateOptions { it.copy(scanFilter = f) } }
+                )
+            }
+            ModeBar(selected = mode, onSelect = vm::setMode)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (mode != ShootMode.FLAT) {
+                    ToolButton(
+                        icon = Icons.Rounded.GridOn,
+                        label = stringResource(R.string.tool_principles),
+                        active = panel == Panel.PRINCIPLE || options.principles != setOf(Principle.AUTO),
+                        onClick = { panel = if (panel == Panel.PRINCIPLE) Panel.NONE else Panel.PRINCIPLE }
+                    )
+                }
+                ToolButton(
+                    icon = Icons.Rounded.Timer,
+                    label = if (options.autoCapture) stringResource(R.string.s_seconds, formatSeconds(options.autoDelayMs))
+                    else stringResource(R.string.tool_auto_capture),
+                    active = options.autoCapture,
+                    onClick = { vm.updateOptions { it.copy(autoCapture = !it.autoCapture) } }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.HdrOn,
+                    label = stringResource(R.string.tool_hdr),
+                    active = options.hdr,
+                    onClick = { vm.updateOptions { it.copy(hdr = !it.hdr) } }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.FilterVintage,
+                    label = stringResource(R.string.tool_macro),
+                    active = options.macro,
+                    onClick = {
+                        if (isFront) toast(R.string.macro_front)
+                        else vm.updateOptions { it.copy(macro = !it.macro) }
+                    }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.AutoFixHigh,
+                    label = stringResource(R.string.tool_enhance),
+                    active = options.enhance,
+                    onClick = { vm.updateOptions { it.copy(enhance = !it.enhance) } }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.BurstMode,
+                    label = stringResource(R.string.tool_best),
+                    active = options.bestShot,
+                    onClick = { vm.updateOptions { it.copy(bestShot = !it.bestShot) } }
+                )
+                if (mode == ShootMode.FLAT) {
+                    ToolButton(
+                        icon = Icons.Rounded.Description,
+                        label = stringResource(R.string.tool_scan),
+                        active = options.scan,
+                        onClick = { vm.updateOptions { it.copy(scan = !it.scan) } }
+                    )
+                }
+                ToolButton(
+                    icon = Icons.Rounded.Layers,
+                    label = stringResource(R.string.tool_ghost),
+                    active = ghostUri != null || panel == Panel.GHOST,
+                    onClick = { panel = if (panel == Panel.GHOST) Panel.NONE else Panel.GHOST }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.Tune,
+                    label = stringResource(R.string.tool_pro),
+                    active = panel == Panel.PRO,
+                    onClick = { panel = if (panel == Panel.PRO) Panel.NONE else Panel.PRO }
+                )
+            }
+            BottomControls(
+                shownPhoto = shownPhoto,
+                guidanceOn = guidanceOn,
+                ready = guidanceOn && guidance == GuidanceKey.GOOD,
+                autoProgress = { autoProgress },
+                shutterScale = { shutterScale.value },
+                thumbScale = { thumbPulse.value },
+                onThumbPositioned = { thumbCenter = it },
+                onShutter = { capture(false) },
+                onShutterLong = { capture(true) },
+                onFlip = vm::flipCamera,
+                onToggleGuidance = vm::toggleGuidance,
+                onOpenPhoto = {
+                    val intent = (shownPhoto ?: lastPhoto)?.let {
+                        Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(it, "image/*")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
+                    runCatching { context.startActivity(intent) }
+                }
+            )
+        }
     }
 
     if (showSettings) {

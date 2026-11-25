@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -27,7 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kadr.R
 import app.kadr.model.DeviceTilt
 import app.kadr.model.DocQuad
-import app.kadr.model.GuidanceKey
+import app.kadr.model.CoachState
 import app.kadr.model.LevelState
 import app.kadr.model.ShootMode
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +40,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * الدليل البصري حسب الوضع (خفيف وبدون ازدحام) + مؤشرات الاتزان المزدوج + سهم الاتجاه + مخطط المستند.
+ * الدليل البصري حسب الوضع (خفيف وبدون ازدحام) + مؤشرات الاتزان المزدوج + مخطط المستند. (سهم الحركة ورسوم المبادئ في CoachOverlay)
  *  - تلقائي: شبكة أثلاث + خط أفق.  - سيلفي: بيضاوي للوجه.  - جماعي: إطار آمن واسع.
  *  - مسطح: إطار مستند + فقاعة ميزان ثنائية المحور.
  * يقرأ Flow الحساس مباشرة فيبقى إعادة التركيب محصوراً هنا، والرسم كله داخل Canvas واحد.
@@ -49,18 +51,24 @@ fun GuideOverlay(
     tiltFlow: StateFlow<DeviceTilt>,
     levelFlow: StateFlow<LevelState>,
     docFlow: StateFlow<DocQuad?>,
-    arrow: GuidanceKey?,
+    coachFlow: StateFlow<CoachState>,
     showDoc: Boolean,
+    showGrid: Boolean,
     modifier: Modifier = Modifier
 ) {
     val tilt by tiltFlow.collectAsStateWithLifecycle()
     val level by levelFlow.collectAsStateWithLifecycle()
     val doc by docFlow.collectAsStateWithLifecycle()
+    val coachS = coachFlow.collectAsStateWithLifecycle()
+    // الاستقامة تُحتسب مع المبدأ المختار: مع «مائلة» يكون الميل المطلوب هو الأخضر، ومع زاوية مثبتة يكون النطاق الرأسي هو المعيار
+    val rollGood by remember(coachFlow) { derivedStateOf { coachS.value.let { if (it.enabled) it.rollGood else level.rollOk } } }
+    val pitchGood by remember(coachFlow) { derivedStateOf { coachS.value.let { if (it.enabled) it.pitchGood else level.pitchOk } } }
+    val bothGood = if (mode == ShootMode.FLAT) level.isLevel else rollGood && pitchGood
     val color by animateColorAsState(
-        if (level.isLevel) KadrGood else Color.White.copy(alpha = 0.85f), label = "guideColor"
+        if (bothGood) KadrGood else Color.White.copy(alpha = 0.85f), label = "guideColor"
     )
     val pitchColor by animateColorAsState(
-        if (level.pitchOk) KadrGood else Color.White.copy(alpha = 0.85f), label = "pitchColor"
+        if (pitchGood) KadrGood else Color.White.copy(alpha = 0.85f), label = "pitchColor"
     )
 
     Box(modifier.fillMaxSize()) {
@@ -72,7 +80,7 @@ fun GuideOverlay(
             val mid = 2.dp.toPx()
 
             when (mode) {
-                ShootMode.AUTO -> {
+                ShootMode.AUTO -> if (showGrid) {
                     val g = Color.White.copy(alpha = 0.16f)
                     for (i in 1..2) {
                         drawLine(g, Offset(w * i / 3f, 0f), Offset(w * i / 3f, h), thin)
@@ -139,16 +147,23 @@ fun GuideOverlay(
                     // الرأسي: شريط على الحافة، العلامة تصعد لو الكاميرا تنظر لأعلى
                     val trackX = w - 16.dp.toPx()
                     val trackHalf = 56.dp.toPx()
+                    val band = coachS.value.angleBand
+                    val range = if (band != null) 35f else 15f          // مع زاوية مثبتة/مقترحة يتسع الشريط ويُظلَّل النطاق المطلوب
                     drawLine(Color.White.copy(alpha = 0.3f), Offset(trackX, center.y - trackHalf), Offset(trackX, center.y + trackHalf), 2.dp.toPx(), StrokeCap.Round)
+                    if (band != null) {
+                        val yHi = center.y - (band.endInclusive / range).coerceIn(-1f, 1f) * trackHalf
+                        val yLo = center.y - (band.start / range).coerceIn(-1f, 1f) * trackHalf
+                        drawLine(
+                            KadrGood.copy(alpha = if (pitchGood) 0.95f else 0.5f), Offset(trackX, yHi), Offset(trackX, yLo),
+                            6.dp.toPx(), StrokeCap.Round
+                        )
+                    }
                     drawLine(Color.White.copy(alpha = 0.6f), Offset(trackX - 7.dp.toPx(), center.y), Offset(trackX + 7.dp.toPx(), center.y), 2.dp.toPx(), StrokeCap.Round)
-                    val markY = center.y - (level.pitchDev / 15f).coerceIn(-1f, 1f) * trackHalf
+                    val markY = center.y - (level.pitchDev / range).coerceIn(-1f, 1f) * trackHalf
                     drawCircle(pitchColor, 5.dp.toPx(), Offset(trackX, markY))
                 }
             }
 
-            // سهم اتجاه حركة الكاميرا
-            val dir = arrowDir(arrow)
-            if (dir != null) drawArrow(dir.first, dir.second, Offset(w / 2f, h * 0.78f), 64.dp.toPx(), KadrAccent, 5.dp.toPx())
         }
 
         if (level.valid) {
@@ -166,26 +181,5 @@ fun GuideOverlay(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)
             )
         }
-    }
-}
-
-private fun arrowDir(k: GuidanceKey?): Pair<Float, Float>? = when (k) {
-    GuidanceKey.MOVE_LEFT -> -1f to 0f
-    GuidanceKey.MOVE_RIGHT -> 1f to 0f
-    GuidanceKey.MOVE_UP -> 0f to -1f
-    GuidanceKey.MOVE_DOWN -> 0f to 1f
-    else -> null
-}
-
-private fun DrawScope.drawArrow(dx: Float, dy: Float, center: Offset, len: Float, color: Color, width: Float) {
-    val tip = center + Offset(dx * len / 2f, dy * len / 2f)
-    val tail = center - Offset(dx * len / 2f, dy * len / 2f)
-    drawLine(color, tail, tip, width, StrokeCap.Round)
-    val head = len * 0.35f
-    for (a in floatArrayOf(2.6f, -2.6f)) {
-        val c = cos(a)
-        val s = sin(a)
-        val back = Offset(dx * c - dy * s, dx * s + dy * c)
-        drawLine(color, tip, tip + Offset(back.x * head, back.y * head), width, StrokeCap.Round)
     }
 }

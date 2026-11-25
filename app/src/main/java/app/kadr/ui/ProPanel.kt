@@ -39,7 +39,7 @@ fun ProPanel(
     onChange: ((ProState) -> ProState) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(modifier, shape = RoundedCornerShape(20.dp), color = Color.Black.copy(alpha = 0.76f)) {
+    GlassSurface(modifier) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

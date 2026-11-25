@@ -1,26 +1,25 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- أقواس الكادر (viewfinder) -->
-    <path android:pathData="M29,42 V34 Q29,29 34,29 H42"
-        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M66,29 H74 Q79,29 79,34 V42"
-        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M29,66 V74 Q29,79 34,79 H42"
-        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M66,79 H74 Q79,79 79,74 V66"
-        android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <!-- خط الأفق المتزن + نقطة المركز -->
-    <path android:pathData="M40,54 H48.5"
-        android:strokeColor="#FFC83D" android:strokeWidth="4.5" android:strokeLineCap="round" />
-    <path android:pathData="M59.5,54 H68"
-        android:strokeColor="#FFC83D" android:strokeWidth="4.5" android:strokeLineCap="round" />
-    <path android:pathData="M51.4,54 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 z"
-        android:fillColor="#FFC83D" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- أقواس الكادر (هوية الكاميرا) -->
+    <path android:pathData="M30,43 V36 Q30,30 36,30 H43 M30,65 V72 Q30,78 36,78 H43 M78,65 V72 Q78,78 72,78 H65"
+        android:strokeColor="#FFFFFF" android:strokeWidth="4.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <!-- حرف K: العمود + ذراعان يخرجان من عدسة -->
+    <path android:pathData="M40,37 V71 M56,49.6 L66,41 M56,58.4 L67,68"
+        android:strokeColor="#FFFFFF" android:strokeWidth="6.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <!-- العدسة: مفصل الـ K -->
+    <path android:pathData="M44.4,54 a6.6,6.6 0 1,0 13.2,0 a6.6,6.6 0 1,0 -13.2,0 z"
+        android:strokeColor="#FFC83D" android:strokeWidth="3" />
+    <path android:pathData="M48.6,54 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 z" android:fillColor="#FFC83D" />
+    <!-- لمعة 4K: بريق الوضوح -->
+    <path android:pathData="M74,26 Q75.8,32.2 82,34 Q75.8,35.8 74,42 Q72.2,35.8 66,34 Q72.2,32.2 74,26 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="66" android:startY="26" android:endX="82" android:endY="42" android:type="linear">
+                <item android:offset="0" android:color="#FFFFFF" />
+                <item android:offset="1" android:color="#FFD866" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M82,44 Q82.6,46 84.6,46.6 Q82.6,47.2 82,49.2 Q81.4,47.2 79.4,46.6 Q81.4,46 82,44 Z"
+        android:fillColor="#FFFFFF" />
 </vector>

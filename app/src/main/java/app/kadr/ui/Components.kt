@@ -1,51 +1,46 @@
 package app.kadr.ui
 
 import android.net.Uri
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import app.kadr.guidance.CompositionEngine
-import app.kadr.model.CameraOptions
-import app.kadr.model.Principle
-import app.kadr.model.VolumeAction
-import app.kadr.model.WatermarkStyle
 import android.util.Size
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,22 +55,27 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kadr.R
-import app.kadr.model.GuidanceKey
+import app.kadr.model.CameraOptions
 import app.kadr.model.ShootMode
+import app.kadr.model.VolumeAction
+import app.kadr.model.WatermarkStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -84,14 +84,18 @@ val AUTO_DELAYS = listOf(500L, 1000L, 1500L, 2000L)
 fun formatSeconds(ms: Long): String =
     if (ms % 1000L == 0L) (ms / 1000L).toString() else (ms / 1000f).toString()
 
+// ====================================================================== شرائح وأزرار
+
 @Composable
 fun PillChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val bg by animateColorAsState(if (selected) Color.White else Color.White.copy(alpha = 0.10f), label = "chipBg")
     Box(
         modifier
+            .pressable(role = Role.Tab, onClick = onClick)
             .clip(RoundedCornerShape(22.dp))
-            .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .background(bg)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text,
@@ -102,38 +106,61 @@ fun PillChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
     }
 }
 
+/** شريط الأوضاع: مؤشر زجاجي ينزلق بنعومة تحت الاختيار. */
 @Composable
 fun ModeBar(selected: ShootMode, onSelect: (ShootMode) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .clip(RoundedCornerShape(26.dp))
-            .background(Color.Black.copy(alpha = 0.38f))
-            .horizontalScroll(rememberScrollState())
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        ShootMode.entries.forEach { m ->
-            PillChip(stringResource(m.labelRes), m == selected, { onSelect(m) })
+    val bounds = remember { mutableStateMapOf<Int, Pair<Int, Int>>() }
+    val sel = bounds[selected.ordinal]
+    val x by animateIntAsState(sel?.first ?: 0, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "modeX")
+    val w by animateIntAsState(sel?.second ?: 0, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "modeW")
+    val density = LocalDensity.current
+    Box(modifier.glass(RoundedCornerShape(26.dp)).padding(4.dp)) {
+        if (sel != null) {
+            Box(
+                Modifier
+                    .absoluteOffset { IntOffset(x, 0) }
+                    .width(with(density) { w.toDp() })
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color.White.copy(alpha = 0.20f))
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            ShootMode.entries.forEach { m ->
+                val on = m == selected
+                Box(
+                    Modifier
+                        .height(38.dp)
+                        .onGloballyPositioned { bounds[m.ordinal] = it.positionInParent().x.toInt() to it.size.width }
+                        .clip(RoundedCornerShape(22.dp))
+                        .pressable(role = Role.Tab, pressedScale = 0.95f, onClick = { onSelect(m) })
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        stringResource(m.labelRes),
+                        color = if (on) Color.White else KadrTextDim,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 fun DelayChips(selectedMs: Long, onSelect: (Long) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .clip(RoundedCornerShape(26.dp))
-            .background(Color.Black.copy(alpha = 0.38f))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
+    Row(modifier.glass(RoundedCornerShape(26.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         AUTO_DELAYS.forEach { ms ->
             PillChip(stringResource(R.string.s_seconds, formatSeconds(ms)), ms == selectedMs, { onSelect(ms) })
         }
     }
 }
 
-/** زر أداة صغير: أيقونة + عنوان قصير يوضح الحالة. dim = غير متاح (يظل قابلاً للضغط لإظهار تنبيه). */
+/** زر أداة: دائرة زجاجية + عنوان صغير. النشِط يُضاء بالكهرماني. dim = غير متاح (يظل قابلاً للضغط لإظهار تنبيه). */
 @Composable
 fun ToolButton(
     icon: ImageVector,
@@ -143,50 +170,81 @@ fun ToolButton(
     modifier: Modifier = Modifier,
     dim: Boolean = false
 ) {
+    val ring by animateColorAsState(if (active) KadrAccent else KadrHairline, label = "toolRing")
+    val fill by animateColorAsState(if (active) KadrAccent.copy(alpha = 0.18f) else KadrGlass, label = "toolFill")
     Column(
         modifier
             .alpha(if (dim) 0.45f else 1f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (active) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.38f))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+            .width(60.dp)
+            .pressable(onClick = onClick)
+            .semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = null, tint = if (active) KadrAccent else Color.White, modifier = Modifier.size(22.dp))
-        Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1)
+        Box(
+            Modifier.size(46.dp).clip(CircleShape).background(fill).border(1.dp, ring, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = if (active) KadrAccent else Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label, color = if (active) KadrAccent else KadrTextDim,
+            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
-/** شريط التوجيه الوحيد. GOOD = أخضر، null = لا يظهر شيء. */
+/** زر دائري زجاجي (إعدادات، تبديل الكاميرا، التوجيه). */
 @Composable
-fun GuidancePill(key: GuidanceKey?, modifier: Modifier = Modifier) {
-    Crossfade(targetState = key, animationSpec = tween(250), modifier = modifier, label = "guidance") { k ->
-        if (k == null) {
-            Box(Modifier.height(40.dp))
-        } else {
-            val good = k == GuidanceKey.GOOD
-            Surface(
-                shape = CircleShape,
-                color = (if (good) Color(0xFF15803D) else Color.Black).copy(alpha = 0.66f)
-            ) {
-                Text(
-                    text = stringResource(k.textRes),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 10.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                )
-            }
-        }
+fun GlassCircleButton(
+    onClick: () -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    size: Int = 48,
+    content: @Composable () -> Unit
+) {
+    val ring by animateColorAsState(if (highlighted) KadrAccent.copy(alpha = 0.9f) else KadrHairline, label = "gRing")
+    val fill by animateColorAsState(if (highlighted) KadrAccent.copy(alpha = 0.16f) else KadrGlass, label = "gFill")
+    Box(
+        modifier
+            .size(size.dp)
+            .pressable(onClick = onClick)
+            .clip(CircleShape)
+            .background(fill)
+            .border(1.dp, ring, CircleShape)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+/** حبة زجاجية بأيقونة + نص (مثل الفلاش في الشريط العلوي). */
+@Composable
+fun GlassPill(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, dim: Boolean = false) {
+    val tint = if (active) KadrAccent else Color.White
+    Row(
+        modifier
+            .alpha(if (dim) 0.5f else 1f)
+            .height(44.dp)
+            .pressable(onClick = onClick)
+            .glass(CircleShape)
+            .padding(horizontal = 14.dp)
+            .semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Text(label, color = tint, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
+
+// ====================================================================== أدنى الشاشة
 
 @Composable
 fun BottomControls(
     shownPhoto: Uri?,
     guidanceOn: Boolean,
+    ready: Boolean,
     autoProgress: () -> Float,
     shutterScale: () -> Float,
     thumbScale: () -> Float,
@@ -200,9 +258,9 @@ fun BottomControls(
 ) {
     Box(modifier.fillMaxWidth().padding(horizontal = 24.dp).height(92.dp)) {
         LastPhotoThumb(shownPhoto, thumbScale, onThumbPositioned, onOpenPhoto, Modifier.align(Alignment.CenterStart))
-        ShutterButton(onShutter, onShutterLong, autoProgress, shutterScale, Modifier.align(Alignment.Center))
-        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RoundIconButton(
+        ShutterButton(onShutter, onShutterLong, ready, autoProgress, shutterScale, Modifier.align(Alignment.Center))
+        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassCircleButton(
                 onClick = onToggleGuidance,
                 description = stringResource(if (guidanceOn) R.string.cd_guidance_off else R.string.cd_guidance_on),
                 highlighted = guidanceOn
@@ -213,40 +271,26 @@ fun BottomControls(
                     tint = if (guidanceOn) KadrAccent else Color.White
                 )
             }
-            RoundIconButton(onClick = onFlip, description = stringResource(R.string.cd_flip)) {
+            GlassCircleButton(onClick = onFlip, description = stringResource(R.string.cd_flip)) {
                 Icon(Icons.Rounded.Cameraswitch, contentDescription = null, tint = Color.White)
             }
         }
     }
 }
 
-@Composable
-private fun RoundIconButton(
-    onClick: () -> Unit,
-    description: String,
-    highlighted: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(if (highlighted) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.38f))
-            .semantics { contentDescription = description }
-    ) { content() }
-}
-
-/** زر التصوير: نبضة انكماش عند الالتقاط (scale تُقرأ وقت الرسم فقط) + حلقة تقدّم خضراء للالتقاط الذاتي. */
+/** زر التصوير: حلقة تتحول للأخضر عند «الكادر تمام» + نبضة انكماش (scale تُقرأ وقت الرسم فقط) + حلقة تقدّم للالتقاط الذاتي. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShutterButton(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    ready: Boolean,
     progress: () -> Float,
     scale: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val description = stringResource(R.string.cd_shutter)
+    val ringColor by animateColorAsState(if (ready) KadrGood else Color.White, label = "shutterRing")
     Box(
         modifier
             .size(92.dp)
@@ -271,11 +315,11 @@ private fun ShutterButton(
         Box(
             Modifier
                 .size(80.dp)
-                .border(4.dp, Color.White, CircleShape)
+                .pressable(pressedScale = 0.9f, onLongClick = onLongClick, onClick = onClick)
+                .border(4.dp, ringColor, CircleShape)
                 .padding(7.dp)
                 .clip(CircleShape)
                 .background(Color.White)
-                .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
                 .semantics { contentDescription = description }
         )
     }
@@ -298,17 +342,17 @@ private fun LastPhotoThumb(
             }
         }
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     val description = stringResource(R.string.cd_last_photo)
     Box(
         modifier
             .size(56.dp)
             .onGloballyPositioned { onPositioned(it.boundsInRoot().center) }
             .graphicsLayer { val sc = scale(); scaleX = sc; scaleY = sc }
+            .pressable(onClick = onClick)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.5.dp, Color.White.copy(alpha = 0.7f), shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(Color.White.copy(alpha = 0.10f))
+            .border(1.5.dp, Color.White.copy(alpha = 0.65f), shape)
             .semantics { contentDescription = description }
     ) {
         bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
@@ -325,8 +369,7 @@ fun <T> OptionChips(
 ) {
     Row(
         modifier
-            .clip(RoundedCornerShape(26.dp))
-            .background(Color.Black.copy(alpha = 0.38f))
+            .glass(RoundedCornerShape(26.dp))
             .horizontalScroll(rememberScrollState())
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -335,37 +378,7 @@ fun <T> OptionChips(
     }
 }
 
-/** شارة خفيفة باسم المبدأ المكتشف/المثبَّت والزاوية الحالية والمقترحة. تفتح لوحة اختيار المبدأ. */
-@Composable
-fun PrincipleChip(
-    info: CompositionEngine.Info,
-    pinned: Principle,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val parts = mutableListOf<String>()
-    info.principle?.let { parts += stringResource(it.labelRes) }
-    info.angle?.let { parts += stringResource(it.labelRes) }
-    var text = parts.joinToString(" · ")
-    val sug = info.suggested
-    if (sug != null && info.angle != null && sug != info.angle) {
-        text += "  →  " + stringResource(R.string.chip_suggest, stringResource(sug.labelRes))
-    }
-    if (pinned == Principle.OFF) text = stringResource(R.string.chip_none)
-    if (pinned != Principle.AUTO && pinned != Principle.OFF) text = "📌 $text"
-
-    if (text.isNotBlank()) {
-        Box(
-            modifier
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.45f))
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Text(text, color = Color.White, fontSize = 12.sp, maxLines = 1)
-        }
-    }
-}
+// ====================================================================== الإعدادات
 
 @Composable
 private fun SwitchRow(@androidx.annotation.StringRes label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -374,7 +387,7 @@ private fun SwitchRow(@androidx.annotation.StringRes label: Int, checked: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(stringResource(label), Modifier.weight(1f))
+        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
@@ -387,10 +400,12 @@ fun SettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_done)) } },
-        title = { Text(stringResource(R.string.settings_title)) },
+        containerColor = Color(0xFF131921),
+        shape = RoundedCornerShape(28.dp),
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_done), style = MaterialTheme.typography.labelLarge) } },
+        title = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleMedium) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 SwitchRow(R.string.settings_haptic, o.haptic) { v -> onUpdate { it.copy(haptic = v) } }
                 SwitchRow(R.string.settings_dir_haptic, o.dirHaptic) { v -> onUpdate { it.copy(dirHaptic = v) } }
                 SwitchRow(R.string.settings_watermark, o.watermark) { v -> onUpdate { it.copy(watermark = v) } }
@@ -401,7 +416,7 @@ fun SettingsDialog(
                         onSelect = { st -> onUpdate { it.copy(wmStyle = st) } }
                     )
                 }
-                Text(stringResource(R.string.settings_volume))
+                Text(stringResource(R.string.settings_volume), style = MaterialTheme.typography.bodyMedium)
                 OptionChips(
                     items = VolumeAction.entries, selected = o.volume,
                     label = { stringResource(it.labelRes) },
