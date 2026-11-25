@@ -12,6 +12,7 @@ import androidx.annotation.StringRes
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
+import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -35,7 +36,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.BurstMode
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.HdrOn
 import androidx.compose.material.icons.rounded.FilterVintage
 import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
@@ -78,6 +82,8 @@ import app.kadr.KadrViewModel
 import app.kadr.R
 import app.kadr.camera.applyProControls
 import app.kadr.camera.createImageCapture
+import app.kadr.camera.focusAt
+import app.kadr.camera.takeBurstBest
 import app.kadr.camera.takePhoto
 import app.kadr.imaging.PhotoPostProcessor
 import app.kadr.model.CameraCaps
@@ -121,6 +127,13 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     var capturing by remember { mutableStateOf(false) }
     var fired by remember { mutableStateOf(false) }
     var autoProgress by remember { mutableFloatStateOf(0f) }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    var extActive by remember { mutableStateOf(false) }
+    var focusPt by remember { mutableStateOf<Offset?>(null) }
+    var aeLocked by remember { mutableStateOf(false) }
+    var userEv by remember { mutableStateOf(false) }
+    var evIndex by remember { mutableStateOf(0) }
+    var evTick by remember { mutableStateOf(0) }
 
     var shownPhoto by remember { mutableStateOf<Uri?>(null) }
     var flyBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -144,7 +157,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
         if (uri != null) vm.setGhost(uri)
     }
 
-    val capture = {
+    val capture: (Boolean) -> Unit = { forceBurst ->
         if (!capturing) {
             capturing = true
             scope.launch {
@@ -155,17 +168,29 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 shutterFlash.snapTo(0.5f)
                 shutterFlash.animateTo(0f, tween(240))
             }
-            imageCapture.takePhoto(
-                context, isFront,
-                onSaved = { vm.onPhotoSaved(it); capturing = false },
-                onFailed = { capturing = false; toast(R.string.capture_failed) }
-            )
+            scope.launch {
+                if (!vm.awaitSteady()) toast(R.string.hold_steady)   // حارس الثبات: حتى 400ms
+                val done = { uri: Uri -> vm.onPhotoSaved(uri); capturing = false }
+                if (forceBurst || options.bestShot) {
+                    imageCapture.takeBurstBest(
+                        context, isFront, 3,
+                        onSaved = done,
+                        onFailed = { capturing = false; toast(R.string.best_shot_failed) }
+                    )
+                } else {
+                    imageCapture.takePhoto(
+                        context, isFront,
+                        onSaved = done,
+                        onFailed = { capturing = false; toast(R.string.capture_failed) }
+                    )
+                }
+            }
         }
     }
     val captureNow by rememberUpdatedState(capture)
 
     LaunchedEffect(Unit) { vm.toasts.collect { toast(it) } }
-    LaunchedEffect(Unit) { vm.shutterRequests.collect { captureNow() } }
+    LaunchedEffect(Unit) { vm.shutterRequests.collect { captureNow(false) } }
 
     // الفلاش: تلقائي افتراضياً / كشاف مستمر / إيقاف
     LaunchedEffect(camera, caps.hasFlash, options.flash) {
@@ -177,8 +202,16 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     }
 
     // Pro + الماكرو (AF قريب) عبر Camera2 interop
-    LaunchedEffect(camera, caps, options.pro, options.macro, macroDedicated) {
-        camera?.let { applyProControls(it, options.pro, options.macro, macroDedicated, caps) }
+    LaunchedEffect(camera, caps, options.pro, options.macro, macroDedicated, aeLocked) {
+        camera?.let { applyProControls(it, options.pro, options.macro, macroDedicated, caps, aeLocked) }
+    }
+
+    // إعادة الربط (عدسة/ماكرو/HDR) تُلغي القفل ونقطة التركيز
+    LaunchedEffect(camera) { focusPt = null; aeLocked = false; userEv = false }
+
+    // المؤشر يختفي بعد 4 ثوانٍ ما لم يكن مقفولاً
+    LaunchedEffect(focusPt, aeLocked, evTick) {
+        if (focusPt != null && !aeLocked) { delay(4000); focusPt = null }
     }
 
     LaunchedEffect(camera, options.macro) {
@@ -188,7 +221,8 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     }
 
     SmartAutoEffect(
-        active = guidanceOn && options.pro.smartAuto && !options.pro.exposureManual,
+        active = guidanceOn && !extActive && options.pro.smartAuto && !options.pro.exposureManual && !userEv && !aeLocked,
+        holdEv = userEv || aeLocked,
         camera = camera, mode = mode, analysis = vm.analysis
     )
 
@@ -231,7 +265,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
         }
         autoProgress = 0f
         fired = true
-        captureNow()
+        captureNow(false)
     }
 
     // اللقطة المرجعية (Ghost)
@@ -275,13 +309,62 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 guidanceOn = guidanceOn,
                 imageCapture = imageCapture,
                 onAnalysis = vm::onAnalysis,
-                onBound = { cam, c, dedicated -> camera = cam; caps = c; macroDedicated = dedicated },
+                onBound = { cam, c, dedicated, ext ->
+                    camera = cam; caps = c; macroDedicated = dedicated; extActive = ext
+                    if (options.hdr) toast(if (ext) R.string.hdr_ext_on else R.string.hdr_software)
+                },
+                hdr = options.hdr && !options.macro,
+                onPreviewView = { previewView = it },
                 modifier = Modifier.fillMaxSize()
             )
             ghostBitmap?.let {
                 Image(it, contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().alpha(ghostAlpha))
             }
+            val expState = camera?.cameraInfo?.exposureState
+            val evRange = expState?.exposureCompensationRange
+            FocusLayer(
+                point = focusPt, locked = aeLocked, evIndex = evIndex,
+                evMin = evRange?.lower ?: 0, evMax = evRange?.upper ?: 0,
+                evStep = expState?.exposureCompensationStep?.toFloat() ?: 1f,
+                onTap = { p ->
+                    val cam = camera; val pv = previewView
+                    if (cam != null && pv != null) {
+                        aeLocked = false
+                        focusPt = p
+                        evIndex = cam.cameraInfo.exposureState.exposureCompensationIndex
+                        focusAt(cam, pv.meteringPointFactory, p.x, p.y, false)
+                    }
+                },
+                onLongPress = { p ->
+                    val cam = camera; val pv = previewView
+                    if (cam != null && pv != null) {
+                        focusPt = p; aeLocked = true
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        focusAt(cam, pv.meteringPointFactory, p.x, p.y, true)
+                        toast(R.string.ae_af_locked)
+                    }
+                },
+                onToggleLock = {
+                    val cam = camera; val pv = previewView; val p = focusPt
+                    if (cam != null && pv != null && p != null) {
+                        if (aeLocked) {
+                            aeLocked = false
+                            focusAt(cam, pv.meteringPointFactory, p.x, p.y, false)
+                            toast(R.string.ae_af_unlocked)
+                        } else {
+                            aeLocked = true
+                            focusAt(cam, pv.meteringPointFactory, p.x, p.y, true)
+                            toast(R.string.ae_af_locked)
+                        }
+                    }
+                },
+                onEv = { idx ->
+                    camera?.let { runCatching { it.cameraControl.setExposureCompensationIndex(idx) } }
+                    userEv = true; evIndex = idx; evTick++
+                },
+                modifier = Modifier.fillMaxSize()
+            )
             if (guidanceOn) {
                 GuideOverlay(
                     mode = mode, tiltFlow = vm.tilt, levelFlow = vm.level, docFlow = vm.docQuad,
@@ -329,6 +412,24 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                         if (isFront) toast(R.string.macro_front)
                         else vm.updateOptions { it.copy(macro = !it.macro) }
                     }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.AutoFixHigh,
+                    label = stringResource(R.string.tool_enhance),
+                    active = options.enhance,
+                    onClick = { vm.updateOptions { it.copy(enhance = !it.enhance) } }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.HdrOn,
+                    label = stringResource(R.string.tool_hdr),
+                    active = options.hdr,
+                    onClick = { vm.updateOptions { it.copy(hdr = !it.hdr) } }
+                )
+                ToolButton(
+                    icon = Icons.Rounded.BurstMode,
+                    label = stringResource(R.string.tool_best),
+                    active = options.bestShot,
+                    onClick = { vm.updateOptions { it.copy(bestShot = !it.bestShot) } }
                 )
                 ToolButton(
                     icon = Icons.Rounded.Timer,
@@ -433,7 +534,8 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             shutterScale = { shutterScale.value },
             thumbScale = { thumbPulse.value },
             onThumbPositioned = { thumbCenter = it },
-            onShutter = capture,
+            onShutter = { capture(false) },
+            onShutterLong = { capture(true) },
             onFlip = vm::flipCamera,
             onToggleGuidance = vm::toggleGuidance,
             onOpenPhoto = {
@@ -465,16 +567,17 @@ private fun isDirection(k: GuidanceKey?): Boolean =
 @Composable
 private fun SmartAutoEffect(
     active: Boolean,
+    holdEv: Boolean,
     camera: Camera?,
     mode: ShootMode,
     analysis: StateFlow<FrameAnalysis>
 ) {
-    LaunchedEffect(active, camera, mode) {
+    LaunchedEffect(active, holdEv, camera, mode) {
         val cam = camera ?: return@LaunchedEffect
         val range = cam.cameraInfo.exposureState.exposureCompensationRange
         if (range.lower == 0 && range.upper == 0) return@LaunchedEffect
         if (!active) {
-            runCatching { cam.cameraControl.setExposureCompensationIndex(0) }
+            if (!holdEv) runCatching { cam.cameraControl.setExposureCompensationIndex(0) }
             return@LaunchedEffect
         }
         val target = when (mode) {

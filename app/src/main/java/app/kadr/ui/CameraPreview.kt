@@ -23,7 +23,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.kadr.analysis.FrameAnalyzer
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
+import app.kadr.camera.createPreview
 import app.kadr.camera.findMacroSelector
+import kotlinx.coroutines.CancellationException
 import app.kadr.camera.ratio43Selector
 import app.kadr.camera.readCaps
 import app.kadr.model.CameraCaps
@@ -47,8 +51,10 @@ fun CameraPreview(
     guidanceOn: Boolean,
     imageCapture: ImageCapture,
     onAnalysis: (FrameAnalysis) -> Unit,
-    onBound: (Camera, CameraCaps, Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    onBound: (Camera, CameraCaps, Boolean, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    hdr: Boolean = false,
+    onPreviewView: (PreviewView) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -76,7 +82,9 @@ fun CameraPreview(
         if (guidanceOn) imageAnalysis.setAnalyzer(executor, analyzer) else imageAnalysis.clearAnalyzer()
     }
 
-    LaunchedEffect(lens, macro) {
+    LaunchedEffect(Unit) { onPreviewView(previewView) }
+
+    LaunchedEffect(lens, macro, hdr) {
         val provider = context.awaitCameraProvider()
         var selector = CameraSelector.Builder().requireLensFacing(lens).build()
         var dedicated = false
@@ -86,20 +94,42 @@ fun CameraPreview(
         if (!provider.hasCamera(selector)) return@LaunchedEffect
         val viewPort = previewView.awaitViewPort()
 
-        val preview = Preview.Builder()
-            .setResolutionSelector(ratio43Selector())
-            .build()
-            .also { it.setSurfaceProvider(previewView.surfaceProvider) }
-        val group = UseCaseGroup.Builder()
-            .setViewPort(viewPort)
-            .addUseCase(preview)
-            .addUseCase(imageCapture)
-            .addUseCase(imageAnalysis)
-            .build()
+        fun newPreview(): Preview = createPreview().also { it.setSurfaceProvider(previewView.surfaceProvider) }
 
-        provider.unbindAll()
-        val camera = provider.bindToLifecycle(lifecycleOwner, selector, group)
-        latestOnBound(camera, readCaps(camera), dedicated)
+        var camera: Camera? = null
+        var ext = false
+        if (hdr && !macro) {   // HDR الأصلي (CameraX Extensions) لو مدعوم؛ لا يدعم ImageAnalysis فيتوقف التوجيه مؤقتاً
+            try {
+                val em = context.awaitExtensions(provider)
+                if (em.isExtensionAvailable(selector, ExtensionMode.HDR)) {
+                    val extSel = em.getExtensionEnabledCameraSelector(selector, ExtensionMode.HDR)
+                    val g = UseCaseGroup.Builder().setViewPort(viewPort)
+                        .addUseCase(newPreview()).addUseCase(imageCapture).build()
+                    provider.unbindAll()
+                    camera = provider.bindToLifecycle(lifecycleOwner, extSel, g)
+                    ext = true
+                    latestOnAnalysis(FrameAnalysis.EMPTY)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                camera = null; ext = false
+            }
+        }
+        if (camera == null) {
+            val group = UseCaseGroup.Builder()
+                .setViewPort(viewPort)
+                .addUseCase(newPreview())
+                .addUseCase(imageCapture)
+                .addUseCase(imageAnalysis)
+                .build()
+            provider.unbindAll()
+            camera = provider.bindToLifecycle(lifecycleOwner, selector, group)
+        }
+        val cam: Camera = camera ?: return@LaunchedEffect
+        val caps = runCatching { readCaps(cam) }
+            .getOrElse { CameraCaps(hasFlash = cam.cameraInfo.hasFlashUnit()) }
+        latestOnBound(cam, caps, dedicated, ext)
     }
 
     DisposableEffect(Unit) {
@@ -129,3 +159,11 @@ private suspend fun PreviewView.awaitViewPort(): ViewPort {
     }
     return vp
 }
+
+private suspend fun Context.awaitExtensions(provider: ProcessCameraProvider): ExtensionsManager =
+    suspendCancellableCoroutine { cont ->
+        val future = ExtensionsManager.getInstanceAsync(this, provider)
+        future.addListener({
+            try { cont.resume(future.get()) } catch (e: Exception) { cont.resumeWithException(e) }
+        }, ContextCompat.getMainExecutor(this))
+    }

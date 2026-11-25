@@ -31,7 +31,7 @@ object PhotoPostProcessor {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample; inMutable = true }
         val raw = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
         val orientation = cr.openInputStream(uri)?.use {
             ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
@@ -39,17 +39,29 @@ object PhotoPostProcessor {
         return orient(raw, orientation)
     }
 
-    fun process(context: Context, uri: Uri, watermark: String?, scan: ScanFilter?): Uri {
-        if (watermark == null && scan == null) return uri
+    fun process(
+        context: Context, uri: Uri, watermark: String?, scan: ScanFilter?,
+        enhance: Boolean = false, hdr: Boolean = false
+    ): Uri {
+        if (watermark == null && scan == null && !enhance) return uri
         return runCatching {
-            var bmp = loadUpright(context, uri, if (scan != null) 3000 else 8000) ?: return uri
+            val meta = if (scan == null) ExifKeeper.read(context, uri) else null
+            var bmp = loadUpright(context, uri, if (scan != null) 3000 else 12000) ?: return uri
+            var enhanced = false
             if (scan != null) bmp = DocumentScanner.scan(bmp, scan)
+            else if (enhance && ImageEnhancer.canProcess(bmp.width, bmp.height)) {
+                bmp = ImageEnhancer.enhance(bmp, meta?.iso ?: 0, hdr)
+                enhanced = true
+            }
+            if (scan == null && !enhanced && watermark == null) return uri   // صورة ضخمة جداً: تُترك كما هي
             if (watermark != null) bmp = drawWatermark(bmp, watermark)
-            val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+            val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 98, it) }.toByteArray()
+            bmp.recycle()
             if (scan != null) {
                 insertNew(context, bytes) ?: uri
             } else {
                 context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                meta?.restore(context, uri)      // إعادة بيانات EXIF كاملة (الاتجاه صار طبيعي لأن البكسلات معدولة)
                 uri
             }
         }.getOrDefault(uri)
@@ -67,7 +79,9 @@ object PhotoPostProcessor {
             ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
             else -> return src
         }
-        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+        val out = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+        if (out !== src) src.recycle()
+        return out
     }
 
     private fun drawWatermark(src: Bitmap, text: String): Bitmap {

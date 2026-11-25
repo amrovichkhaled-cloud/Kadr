@@ -52,7 +52,9 @@ data class ProState(
     val shutterNs: Long = 16_666_667L,
     val wb: WbMode = WbMode.AUTO,
     val focusManual: Boolean = false,
-    val focusDiopter: Float = 0f
+    val focusDiopter: Float = 0f,
+    val kelvinManual: Boolean = false,
+    val kelvin: Int = 5500
 )
 
 data class CameraOptions(
@@ -68,7 +70,10 @@ data class CameraOptions(
     val watermark: Boolean = false,
     val wmStyle: WatermarkStyle = WatermarkStyle.KADR,
     val volume: VolumeAction = VolumeAction.OFF,
-    val pro: ProState = ProState()
+    val pro: ProState = ProState(),
+    val enhance: Boolean = true,      // تحسين الجودة بعد الالتقاط (افتراضي مفعّل)
+    val hdr: Boolean = false,         // HDR الأصلي (Extension) لو مدعوم + رفع الظلال برمجياً
+    val bestShot: Boolean = false     // اللقطة الأنقى: 3 إطارات واختيار الأحد
 )
 
 data class CameraCaps(
@@ -80,7 +85,8 @@ data class CameraCaps(
     val shutterMaxNs: Long = 250_000_000L,
     val minFocusDiopter: Float = 0f,
     val macroAf: Boolean = false,
-    val awbModes: Set<Int> = emptySet()
+    val awbModes: Set<Int> = emptySet(),
+    val manualWb: Boolean = false
 )
 
 data class DeviceTilt(val rollDeg: Float, val flatDeg: Float, val gx: Float, val gy: Float) {

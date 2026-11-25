@@ -17,6 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -194,11 +195,12 @@ fun BottomControls(
     onFlip: () -> Unit,
     onToggleGuidance: () -> Unit,
     onOpenPhoto: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onShutterLong: () -> Unit = {}
 ) {
     Box(modifier.fillMaxWidth().padding(horizontal = 24.dp).height(92.dp)) {
         LastPhotoThumb(shownPhoto, thumbScale, onThumbPositioned, onOpenPhoto, Modifier.align(Alignment.CenterStart))
-        ShutterButton(onShutter, autoProgress, shutterScale, Modifier.align(Alignment.Center))
+        ShutterButton(onShutter, onShutterLong, autoProgress, shutterScale, Modifier.align(Alignment.Center))
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RoundIconButton(
                 onClick = onToggleGuidance,
@@ -239,6 +241,7 @@ private fun RoundIconButton(
 @Composable
 private fun ShutterButton(
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     progress: () -> Float,
     scale: () -> Float,
     modifier: Modifier = Modifier
@@ -272,7 +275,7 @@ private fun ShutterButton(
                 .padding(7.dp)
                 .clip(CircleShape)
                 .background(Color.White)
-                .clickable(role = Role.Button, onClick = onClick)
+                .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
                 .semantics { contentDescription = description }
         )
     }

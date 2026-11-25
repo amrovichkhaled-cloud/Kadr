@@ -141,4 +141,16 @@
 
     <string name="level_readout">أفقي %1$.1f° · رأسي %2$.1f°</string>
     <string name="level_readout_flat">المحور س %1$.1f° · ص %2$.1f°</string>
+
+    <!-- الإصدار 0.4 -->
+    <string name="tool_enhance">جودة</string>
+    <string name="tool_hdr">HDR</string>
+    <string name="tool_best">الأنقى</string>
+    <string name="hold_steady">ثبّت يدك</string>
+    <string name="hdr_ext_on">HDR الأصلي مفعّل — التوجيه اللحظي متوقف مؤقتاً</string>
+    <string name="hdr_software">HDR برمجي مفعّل (الجهاز لا يدعم HDR الأصلي)</string>
+    <string name="ae_af_locked">اتقفل التعريض والتركيز</string>
+    <string name="ae_af_unlocked">اتفتح القفل</string>
+    <string name="pro_kelvin">درجة حرارة اللون (تقريبية)</string>
+    <string name="best_shot_failed">تعذّر حفظ اللقطة الأنقى</string>
 </resources>

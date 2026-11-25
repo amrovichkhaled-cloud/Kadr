@@ -25,6 +25,9 @@ import app.kadr.model.ShootMode
 import app.kadr.model.VolumeAction
 import app.kadr.model.WatermarkStyle
 import app.kadr.sensor.HorizonSensor
+import app.kadr.sensor.ShakeGuard
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -54,6 +57,8 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("kadr_prefs", Context.MODE_PRIVATE)
     private val sensor = HorizonSensor(app)
     private val levelDetector = LevelDetector()
+    private val shake = ShakeGuard(app)
+    private val processLock = Mutex()
     private val throttler = GuidanceThrottler()
 
     private val _mode = MutableStateFlow(ShootMode.AUTO)
@@ -139,6 +144,9 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .putBoolean(K_WM, n.watermark)
             .putString(K_WM_STYLE, n.wmStyle.name)
             .putString(K_VOL, n.volume.name)
+            .putBoolean(K_ENH, n.enhance)
+            .putBoolean(K_HDR, n.hdr)
+            .putBoolean(K_BEST, n.bestShot)
             .apply()
     }
 
@@ -163,13 +171,22 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         val m = _mode.value
         val scan = if (m == ShootMode.FLAT && o.scan) o.scanFilter else null
         val wm = watermarkText(o, m)
-        if (scan == null && wm == null) { _lastPhoto.value = uri; return }
+        val enh = o.enhance && scan == null
+        if (scan == null && wm == null && !enh) { _lastPhoto.value = uri; return }
+        if (scan == null) _lastPhoto.value = uri          // تظهر فوراً؛ التحسين يُعاد كتابته على نفس الملف في الخلفية
         viewModelScope.launch(Dispatchers.Default) {
-            val out = PhotoPostProcessor.process(getApplication<Application>(), uri, wm, scan)
-            _lastPhoto.value = out
-            if (scan != null) _toasts.tryEmit(if (out != uri) R.string.scan_saved else R.string.scan_failed)
+            processLock.withLock {                        // صورة واحدة في الذاكرة في كل مرة
+                val out = PhotoPostProcessor.process(getApplication<Application>(), uri, wm, scan, enh, o.hdr)
+                if (scan != null) {
+                    _lastPhoto.value = out
+                    _toasts.tryEmit(if (out != uri) R.string.scan_saved else R.string.scan_failed)
+                }
+            }
         }
     }
+
+    /** حارس الثبات: true = ثابت. */
+    suspend fun awaitSteady(): Boolean = shake.awaitSteady(400L)
 
     /** مفاتيح الصوت: يرجّع true لو استُهلك الحدث. */
     fun volumeActive(): Boolean = _options.value.volume != VolumeAction.OFF
@@ -205,6 +222,9 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .getOrDefault(WatermarkStyle.KADR),
         volume = runCatching { VolumeAction.valueOf(prefs.getString(K_VOL, "") ?: "") }
             .getOrDefault(VolumeAction.OFF),
+        enhance = prefs.getBoolean(K_ENH, true),
+        hdr = prefs.getBoolean(K_HDR, false),
+        bestShot = prefs.getBoolean(K_BEST, false),
         flash = FlashMode.AUTO
     )
 
@@ -215,5 +235,8 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         const val K_WM = "watermark"
         const val K_WM_STYLE = "wm_style"
         const val K_VOL = "volume_action"
+        const val K_ENH = "enhance"
+        const val K_HDR = "hdr"
+        const val K_BEST = "best_shot"
     }
 }

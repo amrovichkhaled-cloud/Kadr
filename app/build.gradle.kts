@@ -12,8 +12,8 @@ android {
         applicationId = "app.kadr"
         minSdk = 29          // MediaStore بدون إذن تخزين + أيقونة متكيفة
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     buildTypes {
@@ -50,6 +50,8 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
+    implementation("androidx.camera:camera-extensions:$camerax")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     implementation("com.google.mlkit:face-detection:16.1.7")
 }

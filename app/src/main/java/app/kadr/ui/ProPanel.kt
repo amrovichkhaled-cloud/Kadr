@@ -73,8 +73,14 @@ fun ProPanel(
             Text(stringResource(R.string.pro_wb), color = Color.White, style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 WbMode.entries.filter { it == WbMode.AUTO || it.awb in caps.awbModes }.forEach { m ->
-                    PillChip(stringResource(m.labelRes), pro.wb == m, { onChange { it.copy(wb = m) } })
+                    PillChip(stringResource(m.labelRes), pro.wb == m && !pro.kelvinManual, { onChange { it.copy(wb = m, kelvinManual = false) } })
                 }
+            }
+
+            if (caps.manualWb) {
+                LabeledSlider(
+                    stringResource(R.string.pro_kelvin) + ": ${pro.kelvin}K", pro.kelvin.toFloat(), 2500f..9000f
+                ) { v -> onChange { it.copy(kelvinManual = true, kelvin = (v / 100f).roundToInt() * 100) } }
             }
 
             // التركيز
