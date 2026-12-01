@@ -53,9 +53,10 @@ fun VideoCapture<Recorder>.startVideo(
     val options = MediaStoreOutputOptions.Builder(
         context.contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI
     ).setContentValues(values).build()
-    return output.prepareRecording(context, options)
-        .withAudioEnabled(audioEnabled)
-        .start(ContextCompat.getMainExecutor(context)) { event ->
+    // في CameraX 1.3.4: withAudioEnabled() بدون برامتر — بتتنده بس لو إذن الميكروفون ممنوح، وإلا الفيديو صامت
+    val pending = output.prepareRecording(context, options)
+    val ready = if (audioEnabled) pending.withAudioEnabled() else pending
+    return ready.start(ContextCompat.getMainExecutor(context)) { event ->
             if (event is VideoRecordEvent.Finalize) {
                 if (!event.hasError()) {
                     val uri = event.outputResults.outputUri
