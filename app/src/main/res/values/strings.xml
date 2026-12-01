@@ -246,4 +246,9 @@
     <string name="video_failed">تعذّر حفظ الفيديو</string>
     <string name="video_stop_first">أوقف التسجيل الأول</string>
     <string name="cd_video">تصوير فيديو</string>
+    <!-- الزرار الموحّد: تصوير خلفي / فيديو / سيلفي أمامي -->
+    <string name="kind_rear_photo">تصوير خلفي</string>
+    <string name="kind_video">فيديو</string>
+    <string name="kind_front_selfie">سيلفي أمامي</string>
+    <string name="cd_kind_switch">تبديل نوع التصوير</string>
 </resources>
