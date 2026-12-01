@@ -73,6 +73,10 @@
     <string name="pro_wb">توازن الأبيض</string>
     <string name="pro_focus">التركيز</string>
     <string name="pro_auto">تلقائي</string>
+    <string name="pro_display">أدوات العرض</string>
+    <string name="pro_histogram">هستوجرام حي</string>
+    <string name="pro_zebra">زيبرا (الأماكن المحروقة)</string>
+    <string name="pro_golden">النسبة الذهبية</string>
     <string name="pro_focus_value">%1$s (0 = بعيد ∞، أقصى = قريب)</string>
 
     <!-- الإصدار 0.3 -->
