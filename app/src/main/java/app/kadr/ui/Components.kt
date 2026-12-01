@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -250,7 +249,7 @@ fun BottomControls(
     thumbScale: () -> Float,
     onThumbPositioned: (Offset) -> Unit,
     onShutter: () -> Unit,
-    onFlip: () -> Unit,
+    kindSlot: @Composable () -> Unit,
     onToggleGuidance: () -> Unit,
     onOpenPhoto: () -> Unit,
     modifier: Modifier = Modifier,
@@ -259,7 +258,7 @@ fun BottomControls(
     Box(modifier.fillMaxWidth().padding(horizontal = 24.dp).height(92.dp)) {
         LastPhotoThumb(shownPhoto, thumbScale, onThumbPositioned, onOpenPhoto, Modifier.align(Alignment.CenterStart))
         ShutterButton(onShutter, onShutterLong, ready, autoProgress, shutterScale, Modifier.align(Alignment.Center))
-        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassCircleButton(
                 onClick = onToggleGuidance,
                 description = stringResource(if (guidanceOn) R.string.cd_guidance_off else R.string.cd_guidance_on),
@@ -271,9 +270,7 @@ fun BottomControls(
                     tint = if (guidanceOn) KadrAccent else Color.White
                 )
             }
-            GlassCircleButton(onClick = onFlip, description = stringResource(R.string.cd_flip)) {
-                Icon(Icons.Rounded.Cameraswitch, contentDescription = null, tint = Color.White)
-            }
+            kindSlot()
         }
     }
 }
