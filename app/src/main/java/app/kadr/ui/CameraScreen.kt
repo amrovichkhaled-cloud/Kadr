@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import android.net.Uri
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -450,10 +449,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                     else vm.updateOptions { it.copy(flash = FlashMode.entries[(it.flash.ordinal + 1) % FlashMode.entries.size]) }
                 }
             )
-            Text(
-                "Kadr", color = Color.White.copy(alpha = 0.92f),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
-            )
+            AnimatedKadrLogo()
             GlassCircleButton(
                 onClick = { showSettings = true },
                 description = stringResource(R.string.tool_settings), size = 44
