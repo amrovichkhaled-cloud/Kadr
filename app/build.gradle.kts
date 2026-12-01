@@ -4,6 +4,18 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// مفتاح debug ثابت للريبو: ملف debug.keystore.b64 (نص) بيتفك وقت البناء لمفتاح توقيع واحد ثابت،
+// فكل بناء يتوقّع بنفس المفتاح والتحديثات تركب فوق القديمة من غير مسح.
+// (مفتاح debug مش سر — كلمة السر android معروفة للجميع أصلاً.)
+val debugKeystoreFile = layout.projectDirectory.file("debug.keystore").asFile
+if (!debugKeystoreFile.exists()) {
+    val b64File = layout.projectDirectory.file("debug.keystore.b64").asFile
+    if (b64File.exists()) {
+        debugKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(b64File.readText().trim()))
+    }
+}
+val useFixedDebugKey = debugKeystoreFile.exists()
+
 android {
     namespace = "app.kadr"
     compileSdk = 34
@@ -12,8 +24,20 @@ android {
         applicationId = "app.kadr"
         minSdk = 29          // MediaStore بدون إذن تخزين + أيقونة متكيفة
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.7.1"
+    }
+
+    if (useFixedDebugKey) {
+        signingConfigs {
+            getByName("debug") {
+                storeFile = debugKeystoreFile
+                storePassword = "android"
+                keyAlias = "kadr-debug"
+                keyPassword = "android"
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
