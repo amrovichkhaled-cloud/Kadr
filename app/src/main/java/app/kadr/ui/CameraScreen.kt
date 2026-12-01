@@ -138,6 +138,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     val raw by vm.rawGuidance.collectAsStateWithLifecycle()
     val lastPhoto by vm.lastPhoto.collectAsStateWithLifecycle()
     val options by vm.options.collectAsStateWithLifecycle()
+    val analysis by vm.analysis.collectAsStateWithLifecycle()
     val view = LocalView.current
     val dm = LocalDensity.current
     val ghostUri by vm.ghostUri.collectAsStateWithLifecycle()
@@ -481,6 +482,13 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                     GuidancePill(guidance, null, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
                 }
             }
+            // أدوات العرض الاحترافية: زيبرا والنسبة الذهبية فوق المعاينة، والهستوجرام في الركن
+            if (options.zebra) ZebraOverlay(hot = analysis.hot, modifier = Modifier.fillMaxSize())
+            if (options.golden) GoldenOverlay(modifier = Modifier.fillMaxSize())
+            if (options.histogram) HistogramView(
+                hist = analysis.hist,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+            )
             // وميض الغالق (يُقرأ وقت الرسم فقط)
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = shutterFlash.value }.background(Color.White))
         }
@@ -529,7 +537,10 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             .heightIn(max = 380.dp)
             .pointerInput(Unit) { detectTapGestures { } } // اللمس داخل اللوح ما يقفلوش
         when (panel) {
-            Panel.PRO -> ProPanel(pro = options.pro, caps = caps, onChange = vm::updatePro, modifier = panelModifier)
+            Panel.PRO -> ProPanel(
+                pro = options.pro, caps = caps, onChange = vm::updatePro,
+                options = options, onOptions = vm::updateOptions, modifier = panelModifier
+            )
             Panel.GHOST -> GhostPanel(
                 hasGhost = ghostUri != null, hasLast = lastPhoto != null,
                 alpha = ghostAlpha, onAlpha = vm::setGhostAlpha,
