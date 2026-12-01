@@ -169,6 +169,9 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .putBoolean(K_ENH, n.enhance)
             .putBoolean(K_HDR, n.hdr)
             .putBoolean(K_BEST, n.bestShot)
+            .putBoolean(K_HIST, n.histogram)
+            .putBoolean(K_ZEBRA, n.zebra)
+            .putBoolean(K_GOLDEN, n.golden)
             .apply()
     }
 
@@ -248,6 +251,9 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         enhance = prefs.getBoolean(K_ENH, true),
         hdr = prefs.getBoolean(K_HDR, false),
         bestShot = prefs.getBoolean(K_BEST, false),
+        histogram = prefs.getBoolean(K_HIST, false),
+        zebra = prefs.getBoolean(K_ZEBRA, false),
+        golden = prefs.getBoolean(K_GOLDEN, false),
         flash = FlashMode.AUTO
     )
 
@@ -261,5 +267,8 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         const val K_ENH = "enhance"
         const val K_HDR = "hdr"
         const val K_BEST = "best_shot"
+        const val K_HIST = "histogram"
+        const val K_ZEBRA = "zebra"
+        const val K_GOLDEN = "golden"
     }
 }
