@@ -96,6 +96,14 @@ class FrameAnalyzer(
             }
         }
         val frameLuma = grid.sum().toFloat() / grid.size
+        // هستوجرام حي (32 خانة) + خلايا محروقة للزيبرا، من نفس شبكة السطوع
+        val hist = IntArray(32)
+        val hot = ArrayList<Int>()
+        for (i in grid.indices) {
+            val v = grid[i]
+            hist[(v * 32 / 256).coerceIn(0, 31)]++
+            if (v >= 245 && hot.size < 400) hot += i
+        }
 
         var sum = 0f; var n = 0
         for (f in faces) {
@@ -112,7 +120,8 @@ class FrameAnalyzer(
         val scene = SceneAnalyzer.analyze(grid, GW, GH)
         val doc = if (detectDoc) DocumentDetector.detect(grid, GW, GH) else null
         val geo = GeometryAnalyzer.analyze(grid, GW, GH, scene.framed)
-        return FrameAnalysis(boxes, frameLuma, if (n > 0) sum / n else null, scene, doc, geo)
+        return FrameAnalysis(boxes, frameLuma, if (n > 0) sum / n else null, scene, doc, geo,
+            hist = hist.toList(), hot = hot)
     }
 
     /** عين واحدة على الأقل مقفولة (إغماض أو غمزة). يتجاهل الوجوه الصغيرة جداً لعدم دقة الاحتمالات. */
