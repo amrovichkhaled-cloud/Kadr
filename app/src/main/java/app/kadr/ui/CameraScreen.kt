@@ -66,7 +66,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -191,6 +190,21 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     val scanActive = mode == ShootMode.FLAT && options.scan
 
     fun toast(@StringRes id: Int) = Toast.makeText(context, id, Toast.LENGTH_SHORT).show()
+
+    // ---- الزرار الموحّد: تصوير خلفي / فيديو / سيلفي أمامي (نفس الحالات القديمة videoMode + lens) ----
+    val kind = when {
+        videoMode -> CaptureKind.VIDEO
+        isFront -> CaptureKind.FRONT_SELFIE
+        else -> CaptureKind.REAR_PHOTO
+    }
+    val selectKind: (CaptureKind) -> Unit = { k ->
+        if (recording != null) toast(R.string.video_stop_first)
+        else when (k) {
+            CaptureKind.REAR_PHOTO -> { videoMode = false; if (isFront) vm.flipCamera() }
+            CaptureKind.FRONT_SELFIE -> { videoMode = false; if (!isFront) vm.flipCamera() }
+            CaptureKind.VIDEO -> videoMode = true
+        }
+    }
 
     val pickGhost = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.setGhost(uri)
@@ -554,20 +568,6 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 onToggle = vm::togglePrinciple,
                 modifier = panelModifier
             )
-            Panel.VIDEO -> VideoPanel(
-                videoMode = videoMode,
-                onMode = { on ->
-                    if (recording != null) toast(R.string.video_stop_first) else videoMode = on
-                },
-                quality = videoQuality,
-                onQuality = { q -> videoQuality = q },
-                isFront = isFront,
-                onFront = { front ->
-                    if (recording != null) toast(R.string.video_stop_first)
-                    else if (front != isFront) vm.flipCamera()
-                },
-                modifier = panelModifier
-            )
             Panel.NONE -> Unit
         }
 
@@ -616,6 +616,13 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                     onSelect = { f -> vm.updateOptions { it.copy(scanFilter = f) } }
                 )
             }
+            if (videoMode && recording == null) {
+                OptionChips(
+                    items = VideoQuality.entries, selected = videoQuality,
+                    label = { it.label },
+                    onSelect = { q -> videoQuality = q }
+                )
+            }
             ModeBar(selected = mode, onSelect = vm::setMode)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
@@ -629,12 +636,6 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                         onClick = { panel = if (panel == Panel.PRINCIPLE) Panel.NONE else Panel.PRINCIPLE }
                     )
                 }
-                ToolButton(
-                    icon = Icons.Rounded.Videocam,
-                    label = stringResource(R.string.tool_video),
-                    active = videoMode || panel == Panel.VIDEO,
-                    onClick = { panel = if (panel == Panel.VIDEO) Panel.NONE else Panel.VIDEO }
-                )
                 ToolButton(
                     icon = Icons.Rounded.Timer,
                     label = if (options.autoCapture) stringResource(R.string.s_seconds, formatSeconds(options.autoDelayMs))
@@ -706,7 +707,14 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 onThumbPositioned = { thumbCenter = it },
                 onShutter = { if (videoMode) toggleVideo() else capture(false) },
                 onShutterLong = { if (videoMode) toggleVideo() else capture(true) },
-                onFlip = { if (recording != null) toast(R.string.video_stop_first) else vm.flipCamera() },
+                kindSlot = {
+                    KindSwitcher(
+                        kind = kind, isFront = isFront,
+                        locked = recording != null,
+                        onLocked = { toast(R.string.video_stop_first) },
+                        onSelect = selectKind
+                    )
+                },
                 onToggleGuidance = vm::toggleGuidance,
                 onOpenPhoto = {
                     val intent = (shownPhoto ?: lastPhoto)?.let {
