@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,7 +13,7 @@ val debugKeystoreFile = layout.projectDirectory.file("debug.keystore").asFile
 if (!debugKeystoreFile.exists()) {
     val b64File = layout.projectDirectory.file("debug.keystore.b64").asFile
     if (b64File.exists()) {
-        debugKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(b64File.readText().trim()))
+        debugKeystoreFile.writeBytes(Base64.getDecoder().decode(b64File.readText().trim()))
     }
 }
 val useFixedDebugKey = debugKeystoreFile.exists()
