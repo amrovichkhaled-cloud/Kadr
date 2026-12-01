@@ -98,7 +98,10 @@ data class CameraOptions(
     val pro: ProState = ProState(),
     val enhance: Boolean = true,      // تحسين الجودة بعد الالتقاط (افتراضي مفعّل)
     val hdr: Boolean = false,         // HDR الأصلي (Extension) لو مدعوم + رفع الظلال برمجياً
-    val bestShot: Boolean = false     // اللقطة الأنقى: 3 إطارات واختيار الأحد
+    val bestShot: Boolean = false,    // اللقطة الأنقى: 3 إطارات واختيار الأحد
+    val histogram: Boolean = false,   // هستوجرام سطوع حي على المعاينة
+    val zebra: Boolean = false,       // زيبرا: خطوط على الأماكن المحروقة في الإضاءة
+    val golden: Boolean = false       // خطوط النسبة الذهبية فوق المعاينة
 )
 
 data class CameraCaps(
@@ -171,7 +174,9 @@ data class FrameAnalysis(
     val faceLuma: Float? = null,
     val scene: SceneStats? = null,
     val doc: DocQuad? = null,
-    val geo: SceneGeometry? = null
+    val geo: SceneGeometry? = null,
+    val hist: List<Int> = emptyList(),   // هستوجرام سطوع حي: 32 خانة من شبكة 80×60
+    val hot: List<Int> = emptyList()      // خلايا محروقة (سطوع ≥ 245) بنفس الشبكة، للزيبرا
 ) {
     companion object { val EMPTY = FrameAnalysis() }
 }
