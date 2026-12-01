@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.kadr.R
 import app.kadr.model.CameraCaps
+import app.kadr.model.CameraOptions
 import app.kadr.model.ProState
 import app.kadr.model.WbMode
 import kotlin.math.ln
@@ -37,6 +38,8 @@ fun ProPanel(
     pro: ProState,
     caps: CameraCaps,
     onChange: ((ProState) -> ProState) -> Unit,
+    options: CameraOptions,
+    onOptions: ((CameraOptions) -> CameraOptions) -> Unit,
     modifier: Modifier = Modifier
 ) {
     GlassSurface(modifier) {
@@ -91,6 +94,33 @@ fun ProPanel(
                 LabeledSlider(
                     "%.1f".format(pro.focusDiopter), pro.focusDiopter, 0f..caps.minFocusDiopter
                 ) { v -> onChange { it.copy(focusManual = true, focusDiopter = v) } }
+            }
+
+            // أدوات العرض فوق المعاينة
+            Text(stringResource(R.string.pro_display), color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(stringResource(R.string.pro_histogram), color = Color.White, modifier = Modifier.weight(1f))
+                Switch(checked = options.histogram, onCheckedChange = { v -> onOptions { it.copy(histogram = v) } })
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(stringResource(R.string.pro_zebra), color = Color.White, modifier = Modifier.weight(1f))
+                Switch(checked = options.zebra, onCheckedChange = { v -> onOptions { it.copy(zebra = v) } })
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(stringResource(R.string.pro_golden), color = Color.White, modifier = Modifier.weight(1f))
+                Switch(checked = options.golden, onCheckedChange = { v -> onOptions { it.copy(golden = v) } })
             }
         }
     }
