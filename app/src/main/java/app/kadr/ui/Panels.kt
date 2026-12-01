@@ -28,10 +28,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.kadr.R
+import app.kadr.camera.VideoQuality
 import app.kadr.model.Principle
 
 /** اللوح السفلي المفتوح حالياً (لوح واحد فقط في كل وقت). */
-enum class Panel { NONE, PRO, GHOST, PRINCIPLE }
+enum class Panel { NONE, PRO, GHOST, PRINCIPLE, VIDEO }
 
 @Composable
 fun GhostPanel(
@@ -98,6 +99,40 @@ fun PrinciplePanel(selected: Set<Principle>, onToggle: (Principle) -> Unit, modi
                     row.forEach { p -> Tile(p, p in selected, onToggle, Modifier.weight(1f)) }
                 }
             }
+        }
+    }
+}
+
+/** لوح الفيديو: تبديل صورة/فيديو، اختيار الجودة، وتبديل أمامية/خلفية. اللمس بره اللوح بيقفله (طبقة CameraScreen). */
+@Composable
+fun VideoPanel(
+    videoMode: Boolean,
+    onMode: (Boolean) -> Unit,
+    quality: VideoQuality,
+    onQuality: (VideoQuality) -> Unit,
+    isFront: Boolean,
+    onFront: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    GlassSurface(modifier) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.video_title), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillChip(stringResource(R.string.video_photo), !videoMode, { onMode(false) })
+                PillChip(stringResource(R.string.video_video), videoMode, { onMode(true) })
+            }
+            if (videoMode) {
+                Text(stringResource(R.string.video_quality), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VideoQuality.entries.forEach { q -> PillChip(q.label, q == quality, { onQuality(q) }) }
+                }
+                Text(stringResource(R.string.video_lens), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillChip(stringResource(R.string.video_back), !isFront, { onFront(false) })
+                    PillChip(stringResource(R.string.video_front), isFront, { onFront(true) })
+                }
+            }
+            Text(stringResource(R.string.video_hint), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

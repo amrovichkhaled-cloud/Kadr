@@ -1,6 +1,8 @@
 package app.kadr.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.size
@@ -24,6 +26,9 @@ import androidx.annotation.StringRes
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -61,6 +66,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +89,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
@@ -95,6 +102,9 @@ import app.kadr.KadrViewModel
 import app.kadr.R
 import app.kadr.camera.applyProControls
 import app.kadr.camera.createImageCapture
+import app.kadr.camera.createVideoCapture
+import app.kadr.camera.startVideo
+import app.kadr.camera.VideoQuality
 import app.kadr.camera.focusAt
 import app.kadr.camera.takeBurstBest
 import app.kadr.camera.takePhoto
@@ -164,6 +174,18 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
     val fly = remember { Animatable(0f) }
 
     val imageCapture = remember { createImageCapture() }
+
+    // ---- وضع الفيديو: محلي للشاشة، والصور زي ما هي بالظبط ----
+    var videoMode by remember { mutableStateOf(false) }
+    var videoQuality by remember { mutableStateOf(VideoQuality.FHD) }
+    var recording by remember { mutableStateOf<Recording?>(null) }
+    var recSeconds by remember { mutableStateOf(0) }
+    var isLastVideo by remember { mutableStateOf(false) }
+    val videoCapture = remember(videoMode, videoQuality) {
+        if (videoMode) createVideoCapture(videoQuality) else null
+    }
+    val audioEnabled = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
     val isFront = lens == CameraSelector.LENS_FACING_FRONT
     val scanActive = mode == ShootMode.FLAT && options.scan
 
@@ -204,6 +226,32 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
         }
     }
     val captureNow by rememberUpdatedState(capture)
+
+    // بدء/إيقاف تسجيل الفيديو. الإيقاف بيستنى حدث Finalize اللي بيحفظ الملف وينضّف الحالة.
+    val toggleVideo: () -> Unit = {
+        if (recording != null) {
+            recording?.stop()
+        } else {
+            videoCapture?.let { vc ->
+                recSeconds = 0
+                recording = vc.startVideo(
+                    context, audioEnabled,
+                    onSaved = { uri ->
+                        recording = null; recSeconds = 0
+                        isLastVideo = true; shownPhoto = uri
+                        toast(R.string.video_saved)
+                    },
+                    onFailed = { recording = null; recSeconds = 0; toast(R.string.video_failed) }
+                )
+            }
+        }
+    }
+    LaunchedEffect(recording) {
+        if (recording == null) return@LaunchedEffect
+        while (true) { delay(1000); recSeconds++ }
+    }
+    // أمان: لو اتقفل وضع الفيديو والتسجيل شغال، وقّفه
+    LaunchedEffect(videoMode) { if (!videoMode && recording != null) recording?.stop() }
 
     LaunchedEffect(Unit) { vm.toasts.collect { toast(it) } }
     LaunchedEffect(Unit) { vm.shutterRequests.collect { captureNow(false) } }
@@ -259,7 +307,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
 
     // الالتقاط التلقائي: يبدأ والأخضر ظاهر، ويُلغى فوراً (تقييم فوري) لو ضاع الأخضر أو رُصد إغماض.
     // قبل الضغط الفعلي نتأكد مرة أخيرة من ثبات الكادر. لا يتكرر إلا بعد خروج الكادر من الأخضر ثم عودته.
-    val ready = options.autoCapture && guidanceOn &&
+    val ready = !videoMode && options.autoCapture && guidanceOn &&
         guidance == GuidanceKey.GOOD && raw == GuidanceKey.GOOD
     LaunchedEffect(ready, options.autoDelayMs) {
         autoProgress = 0f
@@ -310,6 +358,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             fly.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
             flyBitmap = null
         }
+        isLastVideo = false
         shownPhoto = uri
         thumbPulse.snapTo(1.16f)
         thumbPulse.animateTo(1f, spring(dampingRatio = 0.45f))
@@ -337,6 +386,7 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 detectDoc = scanActive && guidanceOn,
                 guidanceOn = guidanceOn,
                 imageCapture = imageCapture,
+                videoCapture = videoCapture,
                 onAnalysis = vm::onAnalysis,
                 onBound = { cam, c, dedicated, ext ->
                     camera = cam; caps = c; macroDedicated = dedicated; extActive = ext
@@ -349,6 +399,21 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
             ghostBitmap?.let {
                 Image(it, contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().alpha(ghostAlpha))
+            }
+            if (recording != null) {
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(10.dp).background(Color.Red, RoundedCornerShape(5.dp)))
+                    Text(
+                        "${stringResource(R.string.video_rec)} ${"%02d:%02d".format(recSeconds / 60, recSeconds % 60)}",
+                        color = Color.White, style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
             val expState = camera?.cameraInfo?.exposureState
             val evRange = expState?.exposureCompensationRange
@@ -478,6 +543,20 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 onToggle = vm::togglePrinciple,
                 modifier = panelModifier
             )
+            Panel.VIDEO -> VideoPanel(
+                videoMode = videoMode,
+                onMode = { on ->
+                    if (recording != null) toast(R.string.video_stop_first) else videoMode = on
+                },
+                quality = videoQuality,
+                onQuality = { q -> videoQuality = q },
+                isFront = isFront,
+                onFront = { front ->
+                    if (recording != null) toast(R.string.video_stop_first)
+                    else if (front != isFront) vm.flipCamera()
+                },
+                modifier = panelModifier
+            )
             Panel.NONE -> Unit
         }
 
@@ -539,6 +618,12 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                         onClick = { panel = if (panel == Panel.PRINCIPLE) Panel.NONE else Panel.PRINCIPLE }
                     )
                 }
+                ToolButton(
+                    icon = Icons.Rounded.Videocam,
+                    label = stringResource(R.string.tool_video),
+                    active = videoMode || panel == Panel.VIDEO,
+                    onClick = { panel = if (panel == Panel.VIDEO) Panel.NONE else Panel.VIDEO }
+                )
                 ToolButton(
                     icon = Icons.Rounded.Timer,
                     label = if (options.autoCapture) stringResource(R.string.s_seconds, formatSeconds(options.autoDelayMs))
@@ -608,14 +693,14 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 shutterScale = { shutterScale.value },
                 thumbScale = { thumbPulse.value },
                 onThumbPositioned = { thumbCenter = it },
-                onShutter = { capture(false) },
-                onShutterLong = { capture(true) },
-                onFlip = vm::flipCamera,
+                onShutter = { if (videoMode) toggleVideo() else capture(false) },
+                onShutterLong = { if (videoMode) toggleVideo() else capture(true) },
+                onFlip = { if (recording != null) toast(R.string.video_stop_first) else vm.flipCamera() },
                 onToggleGuidance = vm::toggleGuidance,
                 onOpenPhoto = {
                     val intent = (shownPhoto ?: lastPhoto)?.let {
                         Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(it, "image/*")
+                            .setDataAndType(it, if (isLastVideo) "video/*" else "image/*")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     } ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
                     runCatching { context.startActivity(intent) }

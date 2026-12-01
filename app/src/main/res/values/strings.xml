@@ -32,7 +32,7 @@
     <string name="capture_failed">تعذّر حفظ الصورة</string>
 
     <string name="perm_title">نحتاج إذن الكاميرا</string>
-    <string name="perm_body">Kadr بيحلّل الصورة على جهازك فقط عشان يوجّهك قبل التصوير، ومفيش أي بيانات بتتبعت لأي مكان.</string>
+    <string name="perm_body">Kadr بيحلّل الصورة على جهازك فقط عشان يوجّهك قبل التصوير، ومفيش أي بيانات بتتبعت لأي مكان. والميكروفون بيستخدم لتسجيل صوت الفيديو بس.</string>
     <string name="perm_grant">السماح بالكاميرا</string>
     <string name="perm_settings">فتح الإعدادات</string>
 
@@ -227,4 +227,19 @@
     <string name="feat_clarity">وضوح وتفاصيل متعددة المستويات</string>
     <string name="feat_lift">رفع الظلال العميقة</string>
     <string name="feat_rolloff">حماية الإضاءة العالية والتشبع</string>
+    <!-- الإصدار 0.7: تصوير فيديو -->
+    <string name="tool_video">فيديو</string>
+    <string name="video_title">تصوير فيديو</string>
+    <string name="video_photo">صورة</string>
+    <string name="video_video">فيديو</string>
+    <string name="video_quality">جودة الفيديو</string>
+    <string name="video_lens">الكاميرا</string>
+    <string name="video_front">أمامية</string>
+    <string name="video_back">خلفية</string>
+    <string name="video_hint">دوس في مكان فاضي بره اللوح عشان تقفله</string>
+    <string name="video_rec">بيسجّل</string>
+    <string name="video_saved">اتحفظ الفيديو</string>
+    <string name="video_failed">تعذّر حفظ الفيديو</string>
+    <string name="video_stop_first">أوقف التسجيل الأول</string>
+    <string name="cd_video">تصوير فيديو</string>
 </resources>

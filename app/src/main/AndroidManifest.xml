@@ -6,8 +6,9 @@
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
 
-    <!-- الصلاحية الوحيدة المطلوبة وقت التشغيل. الحفظ في Pictures/Kadr عبر MediaStore لا يحتاج إذن تخزين (API 29+). -->
+    <!-- الكاميرا إلزامية؛ الميكروفون اختياري لتسجيل صوت الفيديو فقط. الحفظ في Pictures/Kadr عبر MediaStore لا يحتاج إذن تخزين (API 29+). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="false"

@@ -40,17 +40,19 @@ fun KadrRoot() {
         PackageManager.PERMISSION_GRANTED
 
     var granted by remember { mutableStateOf(hasPermission()) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { map ->
+        granted = map[Manifest.permission.CAMERA] == true || hasPermission()
+    }
 
     // لو المستخدم منح الإذن من الإعدادات ورجع للتطبيق
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = hasPermission() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (!granted) launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) }
 
     if (granted) {
         CameraScreen()
     } else {
         PermissionScreen(
-            onGrant = { launcher.launch(Manifest.permission.CAMERA) },
+            onGrant = { launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) },
             onSettings = {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))

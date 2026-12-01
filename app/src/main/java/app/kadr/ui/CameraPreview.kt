@@ -5,6 +5,8 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
@@ -50,6 +52,7 @@ fun CameraPreview(
     detectDoc: Boolean,
     guidanceOn: Boolean,
     imageCapture: ImageCapture,
+    videoCapture: VideoCapture<Recorder>? = null,
     onAnalysis: (FrameAnalysis) -> Unit,
     onBound: (Camera, CameraCaps, Boolean, Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -84,7 +87,7 @@ fun CameraPreview(
 
     LaunchedEffect(Unit) { onPreviewView(previewView) }
 
-    LaunchedEffect(lens, macro, hdr) {
+    LaunchedEffect(lens, macro, hdr, videoCapture) {
         val provider = context.awaitCameraProvider()
         var selector = CameraSelector.Builder().requireLensFacing(lens).build()
         var dedicated = false
@@ -98,7 +101,7 @@ fun CameraPreview(
 
         var camera: Camera? = null
         var ext = false
-        if (hdr && !macro) {   // HDR الأصلي (CameraX Extensions) لو مدعوم؛ لا يدعم ImageAnalysis فيتوقف التوجيه مؤقتاً
+        if (hdr && !macro && videoCapture == null) {   // HDR الأصلي (CameraX Extensions) لو مدعوم؛ لا يدعم ImageAnalysis فيتوقف التوجيه مؤقتاً
             try {
                 val em = context.awaitExtensions(provider)
                 if (em.isExtensionAvailable(selector, ExtensionMode.HDR)) {
@@ -117,12 +120,13 @@ fun CameraPreview(
             }
         }
         if (camera == null) {
-            val group = UseCaseGroup.Builder()
+            // في وضع الفيديو: Preview + VideoCapture + ImageAnalysis (بدل ImageCapture) عشان عدد الـ UseCases ما يزيدش عن المدعوم
+            val groupBuilder = UseCaseGroup.Builder()
                 .setViewPort(viewPort)
                 .addUseCase(newPreview())
-                .addUseCase(imageCapture)
-                .addUseCase(imageAnalysis)
-                .build()
+            if (videoCapture != null) groupBuilder.addUseCase(videoCapture) else groupBuilder.addUseCase(imageCapture)
+            groupBuilder.addUseCase(imageAnalysis)
+            val group = groupBuilder.build()
             provider.unbindAll()
             camera = provider.bindToLifecycle(lifecycleOwner, selector, group)
         }
