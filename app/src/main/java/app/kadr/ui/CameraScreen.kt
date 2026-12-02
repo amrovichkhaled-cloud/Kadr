@@ -617,6 +617,12 @@ fun CameraScreen(vm: KadrViewModel = viewModel()) {
                 )
             }
             if (videoMode && recording == null) {
+                // اختيار العدسة للفيديو (أمامية/خلفية) بدون الخروج من وضع الفيديو، ثم جودة الفيديو
+                OptionChips(
+                    items = listOf(false, true), selected = isFront,
+                    label = { front -> stringResource(if (front) R.string.video_front else R.string.video_back) },
+                    onSelect = { front -> if (front != isFront) vm.flipCamera() }
+                )
                 OptionChips(
                     items = VideoQuality.entries, selected = videoQuality,
                     label = { it.label },
