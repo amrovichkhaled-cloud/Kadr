@@ -16,9 +16,7 @@ import java.util.concurrent.Executor
 
 /**
  * يحلّل كل إطار: كشف الوجوه (ML Kit) + سطوع الإطار/الوجوه من قناة Y.
- * كل الإحداثيات تتحوّل لمطبّعة (0..1) نسبةً للجزء المرئي في المعاينة (cropRect من ViewPort)،
- * ومقلوبة أفقياً مع الكاميرا الأمامية لتطابق ما يراه المستخدم.
- * نتيجة ML Kit تُعالَج على [executor] (مش على الـ Main thread).
+ * يعيد استخدام مصفوفات العمل الداخلية لتقليل الضغط على الذاكرة و GC أثناء البث الحي.
  */
 class FrameAnalyzer(
     private val executor: Executor,
@@ -26,8 +24,13 @@ class FrameAnalyzer(
 ) : ImageAnalysis.Analyzer {
 
     @Volatile var mirror = false
-    @Volatile var detectDoc = false      // كشف حواف المستند الحي (وضع المسح فقط)
+    @Volatile var detectDoc = false
     private var lastRun = 0L
+
+    // مصفوفات معاد استخدامها على خيط التحليل الوحيد لتفادي الحجز المتكرر
+    private val grid = IntArray(GW * GH)
+    private val hist = IntArray(32)
+    private val hotBuf = ArrayList<Int>(400)
 
     private val detector = FaceDetection.getClient(
         FaceDetectorOptions.Builder()
@@ -41,7 +44,10 @@ class FrameAnalyzer(
     override fun analyze(image: ImageProxy) {
         val media = image.image
         val now = SystemClock.elapsedRealtime()
-        if (media == null || now - lastRun < MIN_INTERVAL_MS) { image.close(); return }  // ~15 إطار/ث تكفي
+        if (media == null || now - lastRun < MIN_INTERVAL_MS) {
+            image.close()
+            return
+        }
         lastRun = now
 
         val rotation = image.imageInfo.rotationDegrees
@@ -53,8 +59,6 @@ class FrameAnalyzer(
     }
 
     fun close() = detector.close()
-
-    // ---------------------------------------------------------------------------------
 
     private fun measure(image: ImageProxy, rotation: Int, faces: List<Face>): FrameAnalysis {
         val rawW = image.width
@@ -71,7 +75,9 @@ class FrameAnalyzer(
             var r = (b.right - crop.left) / cw
             val t = (b.top - crop.top) / ch
             val bt = (b.bottom - crop.top) / ch
-            if (mirror) { val nl = 1f - r; r = 1f - l; l = nl }
+            if (mirror) {
+                val nl = 1f - r; r = 1f - l; l = nl
+            }
             val cx = (l + r) / 2f
             val cy = (t + bt) / 2f
             if (cx !in 0f..1f || cy !in 0f..1f) null else FaceBox(l, t, r, bt, eyesClosed(f, r - l))
@@ -79,8 +85,6 @@ class FrameAnalyzer(
 
         val plane = image.planes[0]
         val sampler = LumaSampler(plane.buffer, plane.rowStride, plane.pixelStride, rawW, rawH, rotation)
-        // شبكة سطوع 80x60 بإحداثيات الشاشة (مقلوبة مع الأمامية)، كل خلية متوسط 4 عينات
-        val grid = IntArray(GW * GH)
         val qx = cw / GW / 4f
         val qy = ch / GH / 4f
         for (gy in 0 until GH) {
@@ -92,20 +96,24 @@ class FrameAnalyzer(
                 val cxc = crop.left + cw * (src + 0.5f) / GW
                 val x0 = (cxc - qx).toInt()
                 val x1 = (cxc + qx).toInt()
-                grid[gy * GW + gx] = (sampler.at(x0, y0) + sampler.at(x1, y0) + sampler.at(x0, y1) + sampler.at(x1, y1)) shr 2
+                grid[gy * GW + gx] =
+                    (sampler.at(x0, y0) + sampler.at(x1, y0) + sampler.at(x0, y1) + sampler.at(x1, y1)) shr 2
             }
         }
-        val frameLuma = grid.sum().toFloat() / grid.size
-        // هستوجرام حي (32 خانة) + خلايا محروقة للزيبرا، من نفس شبكة السطوع
-        val hist = IntArray(32)
-        val hot = ArrayList<Int>()
+
+        var lumaSum = 0L
+        hist.fill(0)
+        hotBuf.clear()
         for (i in grid.indices) {
             val v = grid[i]
+            lumaSum += v
             hist[(v * 32 / 256).coerceIn(0, 31)]++
-            if (v >= 245 && hot.size < 400) hot += i
+            if (v >= 245 && hotBuf.size < 400) hotBuf += i
         }
+        val frameLuma = lumaSum.toFloat() / grid.size
 
-        var sum = 0f; var n = 0
+        var sum = 0f
+        var n = 0
         for (f in faces) {
             val b = f.boundingBox
             val dx = (b.width() * 0.2f).toInt()
@@ -115,16 +123,26 @@ class FrameAnalyzer(
             val r = minOf(b.right - dx, crop.right)
             val bt = minOf(b.bottom - dy, crop.bottom)
             val m = sampler.mean(l, t, r, bt, 6)
-            if (m >= 0f) { sum += m; n++ }
+            if (m >= 0f) {
+                sum += m; n++
+            }
         }
+
         val scene = SceneAnalyzer.analyze(grid, GW, GH)
         val doc = if (detectDoc) DocumentDetector.detect(grid, GW, GH) else null
         val geo = GeometryAnalyzer.analyze(grid, GW, GH, scene.framed)
-        return FrameAnalysis(boxes, frameLuma, if (n > 0) sum / n else null, scene, doc, geo,
-            hist = hist.toList(), hot = hot)
+        return FrameAnalysis(
+            faces = boxes,
+            frameLuma = frameLuma,
+            faceLuma = if (n > 0) sum / n else null,
+            scene = scene,
+            doc = doc,
+            geo = geo,
+            hist = hist.toList(),
+            hot = hotBuf.toList()
+        )
     }
 
-    /** عين واحدة على الأقل مقفولة (إغماض أو غمزة). يتجاهل الوجوه الصغيرة جداً لعدم دقة الاحتمالات. */
     private fun eyesClosed(f: Face, widthNorm: Float): Boolean {
         if (widthNorm < 0.08f) return false
         val l = f.leftEyeOpenProbability
@@ -132,7 +150,6 @@ class FrameAnalyzer(
         return (l != null && l < EYE_CLOSED) || (r != null && r < EYE_CLOSED)
     }
 
-    /** يحوّل مستطيل القص من إحداثيات البافر الخام لإحداثيات الصورة المعدولة (بعد التدوير). */
     private fun uprightCrop(c: Rect, w: Int, h: Int, rot: Int): Rect = when (rot) {
         90 -> Rect(h - c.bottom, c.left, h - c.top, c.right)
         180 -> Rect(w - c.right, h - c.bottom, w - c.left, h - c.top)
@@ -140,7 +157,6 @@ class FrameAnalyzer(
         else -> c
     }
 
-    /** يقرأ قناة Y بإحداثيات "الصورة المعدولة" ويحوّلها لبافر خام حسب التدوير. */
     private class LumaSampler(
         val buf: ByteBuffer, val rowStride: Int, val pixelStride: Int,
         val w: Int, val h: Int, val rotation: Int
@@ -158,7 +174,6 @@ class FrameAnalyzer(
             return if (idx in 0 until buf.limit()) buf.get(idx).toInt() and 0xFF else 0
         }
 
-        /** متوسط سطوع على شبكة n×n داخل المستطيل. يرجّع -1 لو المستطيل فاضي. */
         fun mean(l: Int, t: Int, r: Int, b: Int, n: Int): Float {
             if (r <= l || b <= t) return -1f
             var sum = 0L

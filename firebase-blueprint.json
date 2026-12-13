@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Synced camera and interface preferences for an authenticated Kadr user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["AR", "EN", "AUTO"],
+          "description": "Preferred app interface language."
+        },
+        "aspect": {
+          "type": "string",
+          "enum": ["RATIO_4_3", "RATIO_16_9", "RATIO_1_1"],
+          "description": "Preferred camera aspect ratio."
+        },
+        "enhance": {
+          "type": "boolean",
+          "description": "Whether automatic post-capture enhancement is enabled."
+        },
+        "hdr": {
+          "type": "boolean",
+          "description": "Whether HDR capture mode is enabled."
+        },
+        "watermark": {
+          "type": "boolean",
+          "description": "Whether photo watermark is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "lang",
+        "aspect",
+        "enhance",
+        "hdr",
+        "watermark",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedCritique": {
+      "title": "SavedCritique",
+      "description": "AI photography coach critique and Studio recipe saved by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "photoTitle": {
+          "type": "string",
+          "description": "Photo filename or label."
+        },
+        "overallScore": {
+          "type": "integer",
+          "description": "AI artistic score from 1 to 10."
+        },
+        "headline": {
+          "type": "string",
+          "description": "Concise AI summary headline."
+        },
+        "strengths": {
+          "type": "array",
+          "description": "List of photo strengths."
+        },
+        "improvements": {
+          "type": "array",
+          "description": "List of suggested improvements."
+        },
+        "suggestedPrinciples": {
+          "type": "array",
+          "description": "Suggested composition principles."
+        },
+        "studioHint": {
+          "type": "string",
+          "description": "Studio editing guidance."
+        },
+        "recipeWb": { "type": "boolean" },
+        "recipeDefringe": { "type": "boolean" },
+        "recipeHarmony": { "type": "boolean" },
+        "recipeClarity": { "type": "boolean" },
+        "recipeLift": { "type": "boolean" },
+        "recipeRolloff": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "photoTitle",
+        "overallScore",
+        "headline",
+        "strengths",
+        "improvements",
+        "suggestedPrinciples",
+        "studioHint",
+        "recipeWb",
+        "recipeDefringe",
+        "recipeHarmony",
+        "recipeClarity",
+        "recipeLift",
+        "recipeRolloff",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedRecipe": {
+      "title": "SavedRecipe",
+      "description": "Custom Studio enhancement preset saved to cloud by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "name": {
+          "type": "string",
+          "description": "Preset display name."
+        },
+        "wb": { "type": "boolean" },
+        "defringe": { "type": "boolean" },
+        "harmony": { "type": "boolean" },
+        "clarity": { "type": "boolean" },
+        "lift": { "type": "boolean" },
+        "rolloff": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "wb",
+        "defringe",
+        "harmony",
+        "clarity",
+        "lift",
+        "rolloff",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Per-user synced camera and interface preferences."
+    },
+    "/users/{userId}/critiques/{critiqueId}": {
+      "schema": { "$ref": "#/entities/SavedCritique" },
+      "description": "Per-user saved AI photography critiques and Studio recommendations."
+    },
+    "/users/{userId}/recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/SavedRecipe" },
+      "description": "Per-user custom Studio enhancement presets."
+    }
+  }
+}

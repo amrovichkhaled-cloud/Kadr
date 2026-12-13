@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.StringRes
@@ -18,7 +19,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** مستويات الدقة: الأصلي، ×2، 4K (ضلع طويل 3840)، فائق (7680 ≈ 8K) — كلها مقيّدة بأمان الذاكرة. */
 enum class QualityLevel(@StringRes val labelRes: Int, val longSide: Int, val mult: Float) {
     ORIGINAL(R.string.q_original, 0, 1f),
     X2(R.string.q_x2, 0, 2f),
@@ -26,12 +26,21 @@ enum class QualityLevel(@StringRes val labelRes: Int, val longSide: Int, val mul
     ULTRA(R.string.q_ultra, 7680, 0f)
 }
 
+@Suppress("DEPRECATION")
+private val WEBP_FORMAT: Bitmap.CompressFormat =
+    if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+
 enum class OutFormat(
-    @StringRes val labelRes: Int, val mime: String, val ext: String,
-    val quality: Int, val sizeFactor: Float, val format: Bitmap.CompressFormat
+    @StringRes val labelRes: Int,
+    val mime: String,
+    val ext: String,
+    val quality: Int,
+    val sizeFactor: Float,
+    val format: Bitmap.CompressFormat
 ) {
     JPEG90(R.string.f_jpeg90, "image/jpeg", "jpg", 90, 0.7f, Bitmap.CompressFormat.JPEG),
     JPEG98(R.string.f_jpeg98, "image/jpeg", "jpg", 98, 1.5f, Bitmap.CompressFormat.JPEG),
+    WEBP95(R.string.f_webp, "image/webp", "webp", 95, 0.85f, WEBP_FORMAT),
     PNG(R.string.f_png, "image/png", "png", 100, 0f, Bitmap.CompressFormat.PNG)
 }
 
@@ -43,7 +52,6 @@ object ProEnhancer {
     private const val SOURCE_MAX_PX = 26_000_000L
     private const val BLOCK = 128
 
-    // ---------------------------------------------------------------- فحص وتخطيط (للتقدير الفوري)
     fun probe(context: Context, uri: Uri): Probe? = runCatching {
         val cr = context.contentResolver
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -58,7 +66,6 @@ object ProEnhancer {
         Probe(if (swap) o.outHeight else o.outWidth, if (swap) o.outWidth else o.outHeight, max(0L, bytes))
     }.getOrNull()
 
-    /** أقصى عدد بكسلات آمن للصورة الناتجة حسب الذاكرة المتاحة الآن. */
     fun maxOutPixels(): Long {
         val rt = Runtime.getRuntime()
         val avail = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory())
@@ -87,7 +94,6 @@ object ProEnhancer {
         return Plan(outW, outH, scale, capped, estimateBytes(p, outW, outH, scale, fmt))
     }
 
-    /** تقدير تقريبي: كثافة ملف المصدر (بايت/بكسل) × عامل الجودة، وتقل مع التكبير لأن البكسلات المضافة ملساء. */
     fun estimateBytes(p: Probe, outW: Int, outH: Int, scale: Float, fmt: OutFormat): Long {
         val outPx = outW.toDouble() * outH
         val smooth = 1.0 + 0.30 * (scale - 1.0).coerceAtLeast(0.0)
@@ -99,7 +105,6 @@ object ProEnhancer {
         }
     }
 
-    // ---------------------------------------------------------------- معاينة قبل/بعد
     fun preview(context: Context, uri: Uri, o: ProCore.Opts): Pair<Bitmap, Bitmap>? = runCatching {
         val src = loadMutable(context, uri, 1080) ?: return@runCatching null
         val before = src.copy(Bitmap.Config.ARGB_8888, false)
@@ -109,11 +114,6 @@ object ProEnhancer {
         Pair(before, src)
     }.getOrNull()
 
-    // ---------------------------------------------------------------- التنفيذ الكامل
-    /**
-     * يعالج [uris] (أكثر من واحد = دمج إطارات) ويحفظ النتيجة في Pictures/Kadr. يرجع Uri أو null.
-     * يجب استدعاؤه من خيط خلفي.
-     */
     fun run(
         context: Context, uris: List<Uri>, level: QualityLevel, fmt: OutFormat,
         o: ProCore.Opts, progress: (Float) -> Unit
@@ -133,20 +133,17 @@ object ProEnhancer {
         var bmp = loadMutable(context, first, maxSide) ?: return null
         val meta = ExifKeeper.read(context, first)
 
-        // 1) دمج الإطارات
         if (uris.size > 1) {
             bmp = mergeFrames(context, bmp, uris.drop(1), maxSide) { progress(0.05f + 0.15f * it) }
         }
         progress(0.20f)
 
-        // 2) مرحلة المصدر: Defringe + لون + نغمة
         if (o.anySource) {
             val a = analyzeBitmap(bmp)
             sourceStage(bmp, a, o) { progress(0.20f + 0.15f * it) }
         }
         progress(0.35f)
 
-        // 3) رفع الدقة
         val ratio = targetLong.toFloat() / max(bmp.width, bmp.height)
         var scaleDone = 1f
         if (ratio > 1.02f) {
@@ -166,21 +163,18 @@ object ProEnhancer {
         }
         progress(0.75f)
 
-        // 4) وضوح متعدد المستويات وإعادة بناء التفاصيل
         if (o.clarity) {
             clarityStage(bmp, 1f + 0.12f * min(3f, scaleDone - 1f)) { progress(0.75f + 0.15f * it) }
         }
         progress(0.90f)
 
-        // 5) الحفظ
         val out = save(context, bmp, fmt)
         bmp.recycle()
-        if (out != null && fmt != OutFormat.PNG) meta?.restore(context, out)
+        if (out != null && fmt != OutFormat.PNG && fmt != OutFormat.WEBP95) meta?.restore(context, out)
         progress(1f)
         return out
     }
 
-    // ---------------------------------------------------------------- مراحل داخلية
     private fun loadMutable(context: Context, uri: Uri, maxSide: Int): Bitmap? {
         val b = PhotoPostProcessor.loadUpright(context, uri, maxSide) ?: return null
         if (b.isMutable && b.config == Bitmap.Config.ARGB_8888) return b
@@ -279,7 +273,10 @@ object ProEnhancer {
         val ok = runCatching {
             cr.openOutputStream(uri)?.use { bmp.compress(fmt.format, fmt.quality, it) } ?: false
         }.getOrDefault(false)
-        if (!ok) { cr.delete(uri, null, null); return null }
+        if (!ok) {
+            cr.delete(uri, null, null)
+            return null
+        }
         return uri
     }
 }

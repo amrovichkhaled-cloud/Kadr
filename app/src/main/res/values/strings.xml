@@ -28,11 +28,11 @@
     <string name="cd_flip">تبديل الكاميرا</string>
     <string name="cd_guidance_off">إيقاف التوجيه اللحظي</string>
     <string name="cd_guidance_on">تشغيل التوجيه اللحظي</string>
-    <string name="cd_last_photo">آخر صورة</string>
+    <string name="cd_last_photo">معرض الصور واللقطات</string>
     <string name="capture_failed">تعذّر حفظ الصورة</string>
 
     <string name="perm_title">نحتاج إذن الكاميرا</string>
-    <string name="perm_body">Kadr بيحلّل الصورة على جهازك فقط عشان يوجّهك قبل التصوير، ومفيش أي بيانات بتتبعت لأي مكان. والميكروفون بيستخدم لتسجيل صوت الفيديو بس.</string>
+    <string name="perm_body">Kadr بيحلّل الصورة على جهازك فقط عشان يوجّهك قبل التصوير، والميكروفون لتسجيل صوت الفيديو. يمكنك أيضاً طلب نقد ذكي للصورة بعد التقاطها.</string>
     <string name="perm_grant">السماح بالكاميرا</string>
     <string name="perm_settings">فتح الإعدادات</string>
 
@@ -194,6 +194,7 @@
     <string name="coach_high_down">اخفض مقدمة الهاتف لأسفل لتحقيق الزاوية المرتفعة</string>
     <string name="coach_eye_up">ارفع مقدمة الهاتف قليلاً إلى مستوى العين</string>
     <string name="coach_eye_down">اخفض مقدمة الهاتف قليلاً إلى مستوى العين</string>
+
     <!-- استوديو الجودة والرفع -->
     <string name="tool_studio">استوديو</string>
     <string name="studio_title">استوديو الجودة والدقة</string>
@@ -216,7 +217,7 @@
     <string name="studio_no_image">اختر صورة أولاً</string>
     <string name="studio_before">قبل</string>
     <string name="studio_after">بعد</string>
-    <string name="studio_tap_compare">المس الصورة للمقارنة</string>
+    <string name="studio_tap_compare">اسحب الفاصل للمقارنة · المس بإصبعين للتكبير</string>
     <string name="studio_close">إغلاق</string>
     <string name="q_original">الأصلي</string>
     <string name="q_x2">رفع ×2</string>
@@ -225,12 +226,14 @@
     <string name="f_jpeg90">JPEG 90</string>
     <string name="f_jpeg98">JPEG 98</string>
     <string name="f_png">PNG</string>
+    <string name="f_webp">WebP 95</string>
     <string name="feat_wb">توازن الأبيض التلقائي</string>
     <string name="feat_defringe">إزالة الهالات اللونية</string>
     <string name="feat_harmony">تناغم الألوان وحماية البشرة</string>
     <string name="feat_clarity">وضوح وتفاصيل متعددة المستويات</string>
     <string name="feat_lift">رفع الظلال العميقة</string>
     <string name="feat_rolloff">حماية الإضاءة العالية والتشبع</string>
+
     <!-- الإصدار 0.7: تصوير فيديو -->
     <string name="tool_video">فيديو</string>
     <string name="video_title">تصوير فيديو</string>
@@ -246,9 +249,112 @@
     <string name="video_failed">تعذّر حفظ الفيديو</string>
     <string name="video_stop_first">أوقف التسجيل الأول</string>
     <string name="cd_video">تصوير فيديو</string>
-    <!-- الزرار الموحّد: تصوير خلفي / فيديو / سيلفي أمامي -->
     <string name="kind_rear_photo">تصوير خلفي</string>
     <string name="kind_video">فيديو</string>
     <string name="kind_front_selfie">سيلفي أمامي</string>
     <string name="cd_kind_switch">تبديل نوع التصوير</string>
+
+    <!-- الإصدار 0.8: التطوير الشامل -->
+    <string name="lang_title">لغة الواجهة</string>
+    <string name="lang_ar">العربية</string>
+    <string name="lang_en">English</string>
+    <string name="lang_auto">تلقائي</string>
+
+    <string name="cd_aspect">نسبة عرض الكادر</string>
+    <string name="cd_zoom_preset">مستوى التقريب %s</string>
+    <string name="tool_more">المزيد</string>
+    <string name="tools_sheet_title">أدوات الكاميرا</string>
+    <string name="tools_cat_quality">جودة الصورة والمعالجة</string>
+    <string name="tools_cat_assist">مساعدات التصوير</string>
+
+    <string name="video_pause">إيقاف مؤقت</string>
+    <string name="video_resume">استئناف</string>
+    <string name="video_paused">متوقف مؤقتاً</string>
+    <string name="video_fps_30">30fps</string>
+    <string name="video_fps_60">60fps</string>
+    <string name="video_stab">تثبيت الفيديو</string>
+    <string name="video_audio_muted">صامت (بدون إذن صوت)</string>
+
+    <string name="principle_guide_btn">دليل</string>
+    <string name="principle_guide_title">دليل مبادئ التكوين والزوايا</string>
+    <string name="guide_thirds_desc">ضع العنصر الرئيسي أو العينين عند أحد تقاطعات الشبكة الأربعة لإضفاء توازن طبيعي مريح.</string>
+    <string name="guide_symmetry_desc">طابق النصفين حول المحور الرأسي أو الأفقي في المشاهد المعمارية والانعكاسات.</string>
+    <string name="guide_parallel_desc">حافظ على استقامة الخطوط الرأسية والأفقية للمباني بدون ميل مزعج.</string>
+    <string name="guide_leading_desc">استغل الممرات والأسوار والخطوط المائلة لقيادة عين المشاهد نحو العنصر.</string>
+    <string name="guide_negative_desc">اترك مساحة فارغة واسعة حول عنصر واحد لإبراز بساطته وقوته.</string>
+    <string name="guide_frame_desc">صوّر العنصر من خلال فتحة طبيعية كالباب أو النافذة أو الأغصان.</string>
+    <string name="guide_angles_desc">مستوى العين للواقعية، منخفضة للمهابة، مرتفعة للسياق، ومائلة للحركة.</string>
+
+    <string name="studio_preset_label">قوالب سريعة</string>
+    <string name="preset_balanced">متوازن</string>
+    <string name="preset_portrait">بورتريه ناعم</string>
+    <string name="preset_night">إنقاذ ليلي</string>
+    <string name="preset_doc">وضوح فائق</string>
+    <string name="studio_ai_suggest">اقتراح بالذكاء الاصطناعي</string>
+    <string name="studio_ai_applied">تم تطبيق توصية الذكاء الاصطناعي</string>
+    <string name="studio_empty_title">اختر صورة لبدء المعالجة</string>
+    <string name="studio_empty_sub">يمكنك اختيار صورة واحدة أو دمج حتى 6 لقطات متتالية لتقليل التشويش ورفع الدقة.</string>
+
+    <string name="gallery_title">معرض Kadr</string>
+    <string name="gallery_tab_all">الكل</string>
+    <string name="gallery_tab_photos">صور</string>
+    <string name="gallery_tab_videos">فيديو</string>
+    <string name="gallery_empty_title">لا توجد لقطات بعد</string>
+    <string name="gallery_empty_body">التقط صورتك أو فيديوك الأول من الكاميرا وسينحفظ هنا مباشرة بدقة عالية.</string>
+    <string name="gallery_back">رجوع</string>
+    <string name="gallery_exif">بيانات اللقطة (EXIF)</string>
+    <string name="gallery_send_studio">تحسين في الاستوديو</string>
+    <string name="gallery_set_ghost">استخدام كـ شبح</string>
+    <string name="gallery_ghost_done">تم تعيين الصورة كمرجع شبح</string>
+    <string name="gallery_share">مشاركة</string>
+    <string name="gallery_delete">حذف</string>
+    <string name="gallery_delete_confirm">حذف الملف؟</string>
+    <string name="gallery_delete_msg">سيتم حذف هذه اللقطة نهائياً من الجهاز.</string>
+    <string name="gallery_cancel">إلغاء</string>
+    <string name="gallery_ai_critique">الناقد الذكي (AI)</string>
+    <string name="exif_camera">الجهاز</string>
+    <string name="exif_iso">ISO</string>
+    <string name="exif_shutter">الغالق</string>
+    <string name="exif_aperture">العدسة</string>
+    <string name="exif_focal">البعد البؤري</string>
+    <string name="exif_dims">الأبعاد</string>
+    <string name="exif_date">التاريخ</string>
+    <string name="exif_none">غير متوفر</string>
+
+    <string name="ai_title">الناقد البصري الذكي</string>
+    <string name="ai_analyzing">جارٍ تحليل الإضاءة والتكوين بالذكاء الاصطناعي…</string>
+    <string name="ai_score">التقييم الفني: %d / 10</string>
+    <string name="ai_strengths">نقاط القوة</string>
+    <string name="ai_improvements">فرص التحسين</string>
+    <string name="ai_next_principles">مبادئ مقترحة للّقطة القادمة</string>
+    <string name="ai_studio_tip">توصية الاستوديو</string>
+    <string name="ai_apply_studio">تطبيق الوصفة في الاستوديو</string>
+    <string name="ai_retry">إعادة التحليل</string>
+    <string name="ai_timeout_err">انتهت مهلة التحليل السحابي. تأكد من الاتصال وحاول مجدداً.</string>
+    <string name="ai_empty_err">لم يعد النموذج بتحليل واضح. حاول مرة أخرى.</string>
+
+    <!-- الإصدار 0.9: السحابة وحساب Google -->
+    <string name="auth_title">مرحباً بك في Kadr</string>
+    <string name="auth_subtitle">سجّل دخولك بحساب Google لمزامنة وصفات الاستوديو، تقارير الناقد الذكي، وإعدادات الكاميرا بأمان.</string>
+    <string name="auth_google_btn">تسجيل الدخول عبر Google</string>
+    <string name="auth_signing_in">جارٍ تسجيل الدخول…</string>
+    <string name="auth_sign_out">تسجيل الخروج</string>
+    <string name="auth_account_title">حساب Google المتصل</string>
+    <string name="auth_signed_in_as">متصل كـ %s</string>
+
+    <string name="tool_cloud">السحابة</string>
+    <string name="cloud_title">سجل Kadr السحابي</string>
+    <string name="cloud_tab_critiques">تحليلات AI</string>
+    <string name="cloud_tab_recipes">وصفات الاستوديو</string>
+    <string name="cloud_empty_critiques">لا توجد تحليلات محفوظة بعد. حلّل أي صورة بالناقد الذكي واحفظ تقريرها هنا.</string>
+    <string name="cloud_empty_recipes">لا توجد وصفات محفوظة بعد. اضبط فلاتر الاستوديو واحفظ وصفتك المفضلة للمزامنة.</string>
+    <string name="cloud_save_critique">حفظ في السحابة</string>
+    <string name="cloud_critique_saved">تم حفظ التقرير في السحابة</string>
+    <string name="cloud_save_recipe">حفظ الوصفة في السحابة</string>
+    <string name="cloud_recipe_name_hint">اسم الوصفة (مثال: بورتريه دافئ)</string>
+    <string name="cloud_recipe_save_btn">حفظ</string>
+    <string name="cloud_recipe_saved">تم حفظ الوصفة في السحابة</string>
+    <string name="cloud_apply_recipe">تطبيق في الاستوديو</string>
+    <string name="cloud_sync_prefs">مزامنة الإعدادات مع السحابة</string>
+    <string name="cloud_prefs_synced">تمت مزامنة الإعدادات مع السحابة</string>
 </resources>

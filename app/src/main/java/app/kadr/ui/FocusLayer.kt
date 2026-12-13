@@ -5,6 +5,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -41,15 +43,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val LockedColor = Color(0xFFFFD54F)
 
-/**
- * طبقة اللمس: لمسة = تركيز + قياس تعريض عند النقطة، ضغط مطوّل = قفل AE/AF.
- * المؤشر: حلقة + أيقونة قفل + شريط EV عمودي بجانبه (يختفي أثناء القفل لأن التعريض مثبّت).
- * ثابتة LTR داخلياً لأن الإحداثيات فيزيائية (التطبيق كله RTL).
- */
 @Composable
 fun FocusLayer(
     point: Offset?,
@@ -62,17 +60,36 @@ fun FocusLayer(
     onLongPress: (Offset) -> Unit,
     onToggleLock: () -> Unit,
     onEv: (Int) -> Unit,
+    onPinchZoom: (Float) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val tap by rememberUpdatedState(onTap)
     val long by rememberUpdatedState(onLongPress)
     val evCb by rememberUpdatedState(onEv)
+    val zoomCb by rememberUpdatedState(onPinchZoom)
     val d = LocalDensity.current
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
-            modifier.pointerInput(Unit) {
-                detectTapGestures(onTap = { tap(it) }, onLongPress = { long(it) })
-            }
+            modifier
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        do {
+                            val event = awaitPointerEvent()
+                            val pressedCount = event.changes.count { it.pressed }
+                            if (pressedCount >= 2) {
+                                val zoom = event.calculateZoom()
+                                if (abs(zoom - 1f) > 0.004f) {
+                                    zoomCb(zoom)
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { tap(it) }, onLongPress = { long(it) })
+                }
         ) {
             val p = point ?: return@BoxWithConstraints
             val ring = with(d) { 72.dp.toPx() }
@@ -141,7 +158,9 @@ fun FocusLayer(
                     )
                 }
                 Text(
-                    "%+.1f".format(evIndex * evStep), color = Color.White, fontSize = 11.sp,
+                    "%+.1f".format(evIndex * evStep),
+                    color = Color.White,
+                    style = KadrMonoStyle.copy(fontSize = 11.sp),
                     modifier = Modifier.absoluteOffset { IntOffset((x + trackW / 2 - 14).roundToInt(), (y + trackH).roundToInt()) }
                 )
             }

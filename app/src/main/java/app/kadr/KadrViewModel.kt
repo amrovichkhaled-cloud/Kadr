@@ -4,35 +4,49 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.camera.core.CameraSelector
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.kadr.ai.AiPhotoCoachRepository
+import app.kadr.data.GalleryRepository
 import app.kadr.guidance.CoachTracker
 import app.kadr.guidance.GuidanceEngine
 import app.kadr.guidance.GuidanceThrottler
 import app.kadr.guidance.GuideCtx
 import app.kadr.guidance.LevelDetector
+import app.kadr.imaging.OutFormat
 import app.kadr.imaging.PhotoPostProcessor
+import app.kadr.imaging.ProCore
+import app.kadr.imaging.ProEnhancer
+import app.kadr.imaging.QualityLevel
+import app.kadr.model.AiCritiqueState
+import app.kadr.model.AppLang
+import app.kadr.model.AspectMode
 import app.kadr.model.CameraOptions
 import app.kadr.model.CoachState
 import app.kadr.model.DeviceTilt
 import app.kadr.model.DocQuad
 import app.kadr.model.FlashMode
 import app.kadr.model.FrameAnalysis
+import app.kadr.model.GalleryItem
 import app.kadr.model.GuidanceKey
 import app.kadr.model.LevelState
 import app.kadr.model.Principle
 import app.kadr.model.ProState
 import app.kadr.model.ShootMode
+import app.kadr.model.StudioRecipeSuggestion
 import app.kadr.model.VolumeAction
 import app.kadr.model.WatermarkStyle
 import app.kadr.sensor.HorizonSensor
 import app.kadr.sensor.ShakeGuard
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +64,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,7 +80,8 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     private val processLock = Mutex()
     private val throttler = GuidanceThrottler()
     private val coachTracker = CoachTracker()
-    private val _epoch = MutableStateFlow(0)      // يزيد عند تبديل الوضع/العدسة فيبدأ المدرّب ذاكرته من جديد
+    private val aiCoach = AiPhotoCoachRepository()
+    private val _epoch = MutableStateFlow(0)
 
     private val _mode = MutableStateFlow(ShootMode.AUTO)
     private val _lens = MutableStateFlow(CameraSelector.LENS_FACING_BACK)
@@ -74,9 +92,21 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     private val _ghostAlpha = MutableStateFlow(0.4f)
     private val _toasts = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     private val _shutter = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-
-    // المحفوظ: الاهتزازات والتأخير والعلامة المائية وزر الصوت. الباقي (الفلاش تلقائي، الذاتي مطفأ) يبدأ افتراضياً كل مرة.
     private val _options = MutableStateFlow(loadOptions())
+
+    // معرض مدمج
+    private val _galleryItems = MutableStateFlow<List<GalleryItem>>(emptyList())
+    private val _galleryLoading = MutableStateFlow(false)
+
+    // حالة الناقد الذكي
+    private val _aiState = MutableStateFlow<AiCritiqueState>(AiCritiqueState.Idle)
+    private val _pendingRecipe = MutableStateFlow<StudioRecipeSuggestion?>(null)
+
+    // حالة معالجة الاستوديو المستقرة في الـ ViewModel
+    private val _studioBusy = MutableStateFlow(false)
+    private val _studioProgress = MutableStateFlow(0f)
+    private val _studioStatus = MutableStateFlow<Int?>(null)
+    private val _studioLastSaved = MutableStateFlow<Uri?>(null)
 
     val mode: StateFlow<ShootMode> = _mode.asStateFlow()
     val lens: StateFlow<Int> = _lens.asStateFlow()
@@ -89,7 +119,22 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     val toasts: SharedFlow<Int> = _toasts.asSharedFlow()
     val shutterRequests: SharedFlow<Unit> = _shutter.asSharedFlow()
 
+    val galleryItems: StateFlow<List<GalleryItem>> = _galleryItems.asStateFlow()
+    val galleryLoading: StateFlow<Boolean> = _galleryLoading.asStateFlow()
+    val aiState: StateFlow<AiCritiqueState> = _aiState.asStateFlow()
+    val pendingRecipe: StateFlow<StudioRecipeSuggestion?> = _pendingRecipe.asStateFlow()
+
+    val studioBusy: StateFlow<Boolean> = _studioBusy.asStateFlow()
+    val studioProgress: StateFlow<Float> = _studioProgress.asStateFlow()
+    val studioStatus: StateFlow<Int?> = _studioStatus.asStateFlow()
+    val studioLastSaved: StateFlow<Uri?> = _studioLastSaved.asStateFlow()
+
     private val whileUi = SharingStarted.WhileSubscribed(5_000)
+
+    init {
+        applyAppLocale(_options.value.lang)
+        refreshGallery()
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val tilt: StateFlow<DeviceTilt> = _guidanceOn
@@ -105,7 +150,6 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         val mode: ShootMode, val front: Boolean, val opts: CameraOptions, val on: Boolean, val epoch: Int
     )
 
-    /** المدرّب البصري: هندسة مُنعَّمة + اقتراح تلقائي مُثبَّت (ثقة عالية + Hysteresis) + نتائج المبادئ المختارة. ≈12 تحديث/ث. */
     @OptIn(FlowPreview::class)
     val coach: StateFlow<CoachState> = combine(
         combine(_mode, _lens, _options, _guidanceOn, _epoch) { m, l, o, on, e ->
@@ -132,7 +176,6 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
 
     private val ticker = flow { while (true) { emit(Unit); delay(100) } }
 
-    /** التقييم الفوري بدون تأخير (لإلغاء عدّاد الالتقاط التلقائي فور فقدان الأخضر). */
     val rawGuidance: StateFlow<GuidanceKey?> =
         combine(_mode, level, _analysis, _guidanceOn, ctx) { m, l, a, on, c ->
             if (on) GuidanceEngine.evaluate(m, l, a, c) else null
@@ -140,7 +183,6 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .distinctUntilChanged()
             .stateIn(viewModelScope, whileUi, null)
 
-    /** الرسالة المعروضة (مُنظَّمة زمنياً). GOOD = أخضر، null = لا رسالة. */
     val guidance: StateFlow<GuidanceKey?> =
         combine(rawGuidance, ticker) { r, _ -> r }
             .map { throttler.update(it, SystemClock.elapsedRealtime()) }
@@ -150,11 +192,27 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
     val docQuad: StateFlow<DocQuad?> = _analysis.map { it.doc }.distinctUntilChanged()
         .stateIn(viewModelScope, whileUi, null)
 
-    fun onAnalysis(a: FrameAnalysis) { _analysis.value = a }          // من خيط التحليل
+    fun onAnalysis(a: FrameAnalysis) { _analysis.value = a }
     fun setMode(m: ShootMode) { _mode.value = m; _epoch.value++ }
     fun togglePrinciple(p: Principle) = updateOptions { it.copy(principles = Principle.toggle(it.principles, p)) }
     fun setGhost(uri: Uri?) { _ghostUri.value = uri }
     fun setGhostAlpha(a: Float) { _ghostAlpha.value = a.coerceIn(0.1f, 0.8f) }
+
+    fun setLanguage(lang: AppLang) {
+        updateOptions { it.copy(lang = lang) }
+        applyAppLocale(lang)
+    }
+
+    private fun applyAppLocale(lang: AppLang) {
+        val locales = when (lang) {
+            AppLang.AR -> LocaleListCompat.forLanguageTags("ar")
+            AppLang.EN -> LocaleListCompat.forLanguageTags("en")
+            AppLang.AUTO -> LocaleListCompat.getEmptyLocaleList()
+        }
+        if (AppCompatDelegate.getApplicationLocales() != locales) {
+            AppCompatDelegate.setApplicationLocales(locales)
+        }
+    }
 
     fun updateOptions(f: (CameraOptions) -> CameraOptions) {
         val n = f(_options.value)
@@ -172,6 +230,10 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .putBoolean(K_HIST, n.histogram)
             .putBoolean(K_ZEBRA, n.zebra)
             .putBoolean(K_GOLDEN, n.golden)
+            .putString(K_ASPECT, n.aspect.name)
+            .putString(K_LANG, n.lang.name)
+            .putBoolean(K_FPS60, n.videoFps60)
+            .putBoolean(K_STAB, n.videoStabilization)
             .apply()
     }
 
@@ -191,30 +253,137 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         updateOptions { it.copy(macro = false) }
     }
 
-    /** يُستدعى بعد حفظ الصورة: يطبّق المسح/العلامة المائية (لو مفعّلة) خارج الخيط الرئيسي ثم يحدّث آخر صورة. */
     fun onPhotoSaved(uri: Uri) {
         val o = _options.value
         val m = _mode.value
         val scan = if (m == ShootMode.FLAT && o.scan) o.scanFilter else null
         val wm = watermarkText(o, m)
         val enh = o.enhance && scan == null
-        if (scan == null && wm == null && !enh) { _lastPhoto.value = uri; return }
-        if (scan == null) _lastPhoto.value = uri          // تظهر فوراً؛ التحسين يُعاد كتابته على نفس الملف في الخلفية
+        if (scan == null && wm == null && !enh) {
+            _lastPhoto.value = uri
+            refreshGallery()
+            return
+        }
+        if (scan == null) _lastPhoto.value = uri
         viewModelScope.launch(Dispatchers.Default) {
-            processLock.withLock {                        // صورة واحدة في الذاكرة في كل مرة
+            processLock.withLock {
                 val out = PhotoPostProcessor.process(getApplication<Application>(), uri, wm, scan, enh, o.hdr)
                 if (scan != null) {
                     _lastPhoto.value = out
                     _toasts.tryEmit(if (out != uri) R.string.scan_saved else R.string.scan_failed)
                 }
+                refreshGallery()
             }
         }
     }
 
-    /** حارس الثبات: true = ثابت. */
+    fun refreshGallery() {
+        viewModelScope.launch {
+            _galleryLoading.value = true
+            val list = GalleryRepository.loadKadrMedia(getApplication())
+            _galleryItems.value = list
+            if (_lastPhoto.value == null && list.isNotEmpty()) {
+                _lastPhoto.value = list.first().uri
+            }
+            _galleryLoading.value = false
+        }
+    }
+
+    fun deleteGalleryItem(uri: Uri, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = GalleryRepository.deleteItem(getApplication(), uri)
+            if (ok) {
+                if (_lastPhoto.value == uri) _lastPhoto.value = null
+                refreshGallery()
+            }
+            onDone(ok)
+        }
+    }
+
+    fun runStudioProcess(
+        uris: List<Uri>,
+        level: QualityLevel,
+        fmt: OutFormat,
+        opts: ProCore.Opts,
+        merge: Boolean
+    ) {
+        if (_studioBusy.value || uris.isEmpty()) return
+        viewModelScope.launch {
+            _studioBusy.value = true
+            _studioProgress.value = 0f
+            _studioStatus.value = null
+            var lastUri: Uri? = null
+            val okCount = withContext(Dispatchers.Default) {
+                runCatching {
+                    val groups = if (merge || uris.size == 1) listOf(uris) else uris.map { listOf(it) }
+                    var done = 0
+                    groups.forEachIndexed { gi, g ->
+                        val u = ProEnhancer.run(getApplication(), g, level, fmt, opts) { p ->
+                            _studioProgress.value = (gi + p) / groups.size
+                        }
+                        if (u != null) {
+                            done++
+                            lastUri = u
+                        }
+                    }
+                    done
+                }.getOrDefault(0)
+            }
+            _studioBusy.value = false
+            _studioStatus.value = if (okCount > 0) R.string.studio_done else R.string.studio_failed
+            if (lastUri != null) {
+                _studioLastSaved.value = lastUri
+                _lastPhoto.value = lastUri
+                refreshGallery()
+            }
+        }
+    }
+
+    fun clearStudioStatus() {
+        _studioStatus.value = null
+    }
+
+    fun analyzeWithAi(uri: Uri, isEnglish: Boolean) {
+        viewModelScope.launch {
+            _aiState.value = AiCritiqueState.Loading
+            try {
+                val critique = aiCoach.analyzePhoto(getApplication(), uri, isEnglish) { partial ->
+                    _aiState.value = AiCritiqueState.Streaming(partial)
+                }
+                _aiState.value = AiCritiqueState.Success(critique)
+            } catch (e: TimeoutCancellationException) {
+                Log.e("KadrViewModel", "AI analysis timed out", e)
+                _aiState.value = AiCritiqueState.Error(getApplication<Application>().getString(R.string.ai_timeout_err))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("KadrViewModel", "AI analysis failed", e)
+                val msg = if (e.message == "EMPTY_RESPONSE") {
+                    getApplication<Application>().getString(R.string.ai_empty_err)
+                } else {
+                    e.localizedMessage ?: getApplication<Application>().getString(R.string.ai_empty_err)
+                }
+                _aiState.value = AiCritiqueState.Error(msg)
+            }
+        }
+    }
+
+    fun resetAiState() {
+        _aiState.value = AiCritiqueState.Idle
+    }
+
+    fun queueStudioRecipe(recipe: StudioRecipeSuggestion) {
+        _pendingRecipe.value = recipe
+    }
+
+    fun consumePendingRecipe(): StudioRecipeSuggestion? {
+        val r = _pendingRecipe.value
+        _pendingRecipe.value = null
+        return r
+    }
+
     suspend fun awaitSteady(): Boolean = shake.awaitSteady(400L)
 
-    /** مفاتيح الصوت: يرجّع true لو استُهلك الحدث. */
     fun volumeActive(): Boolean = _options.value.volume != VolumeAction.OFF
 
     fun onVolumeKey(repeat: Int): Boolean {
@@ -254,6 +423,12 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         histogram = prefs.getBoolean(K_HIST, false),
         zebra = prefs.getBoolean(K_ZEBRA, false),
         golden = prefs.getBoolean(K_GOLDEN, false),
+        aspect = runCatching { AspectMode.valueOf(prefs.getString(K_ASPECT, "") ?: "") }
+            .getOrDefault(AspectMode.RATIO_4_3),
+        lang = runCatching { AppLang.valueOf(prefs.getString(K_LANG, "") ?: "") }
+            .getOrDefault(AppLang.AR),
+        videoFps60 = prefs.getBoolean(K_FPS60, false),
+        videoStabilization = prefs.getBoolean(K_STAB, true),
         flash = FlashMode.AUTO
     )
 
@@ -270,5 +445,9 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         const val K_HIST = "histogram"
         const val K_ZEBRA = "zebra"
         const val K_GOLDEN = "golden"
+        const val K_ASPECT = "aspect"
+        const val K_LANG = "lang"
+        const val K_FPS60 = "video_fps_60"
+        const val K_STAB = "video_stab"
     }
 }

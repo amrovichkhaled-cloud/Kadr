@@ -39,8 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /**
- * ضغط انسيابي موحّد لكل الأزرار: انكماش نابضي خفيف + نقرة لمسية ناعمة، بدون موجة Material فوق المعاينة.
- * (scale يُقرأ داخل graphicsLayer فلا يعاد التركيب أثناء الضغط)
+ * ضغط انسيابي موحّد لكل الأزرار: انكماش نابضي خفيف + نقرة لمسية ناعمة.
  */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.pressable(
@@ -54,13 +53,16 @@ fun Modifier.pressable(
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
         if (pressed) pressedScale else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "press"
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "press"
     )
     val view = LocalView.current
     this
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .combinedClickable(
-            interactionSource = src, indication = null, role = role,
+            interactionSource = src,
+            indication = null,
+            role = role,
             onLongClick = onLongClick,
             onClick = {
                 if (haptic) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -75,7 +77,7 @@ fun Modifier.glass(shape: Shape = CircleShape, strong: Boolean = false): Modifie
         .background(if (strong) KadrGlassStrong else KadrGlass)
         .border(1.dp, KadrHairline, shape)
 
-/** لوح سفلي موحّد (Pro / الشبح / المبادئ). */
+/** لوح سفلي موحّد (Pro / الشبح / المبادئ / الأدوات). */
 @Composable
 fun GlassSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
@@ -87,12 +89,17 @@ fun GlassSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     )
 }
 
-/** عنوان لوح/قسم بنقطة لون الوظيفة (بنفسجي للـ Pro، عنبري للموجّه، …). */
+/** عنوان لوح/قسم بنقطة لون الوظيفة (بنفسجي للـ Pro، عنبري للموجّه، تيل للاستوديو…). */
 @Composable
-fun ToneTitle(text: String, tone: Color, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun ToneTitle(text: String, tone: Color, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(tone))
-        Text(text, color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text(text, color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+        if (trailing != null) trailing()
     }
 }
 
@@ -107,7 +114,7 @@ fun KadrSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tone: Color = Kadr
             checkedThumbColor = Color.White,
             checkedTrackColor = tone,
             checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = Color.White.copy(alpha = 0.75f),
+            uncheckedThumbColor = Color.White.copy(alpha = 0.78f),
             uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
             uncheckedBorderColor = Color.White.copy(alpha = 0.22f)
         )

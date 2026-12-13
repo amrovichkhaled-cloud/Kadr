@@ -18,15 +18,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * جودة الفيديو المتاحة للاختيار. لو الجهاز مش بيدعم الجودة المختارة،
- * CameraX بينزل تلقائياً لأقل جودة متاحة (FHD ثم HD ثم SD).
- */
 enum class VideoQuality(val label: String, val quality: Quality) {
-    SD("SD 480p", Quality.SD),
-    HD("HD 720p", Quality.HD),
-    FHD("FHD 1080p", Quality.FHD),
-    UHD("4K 2160p", Quality.UHD)
+    SD("480p", Quality.SD),
+    HD("720p", Quality.HD),
+    FHD("1080p", Quality.FHD),
+    UHD("4K", Quality.UHD)
 }
 
 fun createVideoCapture(quality: VideoQuality): VideoCapture<Recorder> {
@@ -37,10 +33,11 @@ fun createVideoCapture(quality: VideoQuality): VideoCapture<Recorder> {
     return VideoCapture.withOutput(Recorder.Builder().setQualitySelector(selector).build())
 }
 
-/** يبدأ تسجيل فيديو في Movies/Kadr عبر MediaStore. audioEnabled=false لو إذن الميكروفون مش ممنوح (فيديو صامت). */
+/** يبدأ تسجيل فيديو في Movies/Kadr عبر MediaStore مع دعم مستوى الصوت الحي وحالات Pause/Resume. */
 fun VideoCapture<Recorder>.startVideo(
     context: Context,
     audioEnabled: Boolean,
+    onStatusAudioAmplitude: (Double) -> Unit = {},
     onSaved: (Uri) -> Unit,
     onFailed: () -> Unit
 ): Recording {
@@ -53,15 +50,22 @@ fun VideoCapture<Recorder>.startVideo(
     val options = MediaStoreOutputOptions.Builder(
         context.contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI
     ).setContentValues(values).build()
-    // في CameraX 1.3.4: withAudioEnabled() بدون برامتر — بتتنده بس لو إذن الميكروفون ممنوح، وإلا الفيديو صامت
+
     val pending = output.prepareRecording(context, options)
     val ready = if (audioEnabled) pending.withAudioEnabled() else pending
     return ready.start(ContextCompat.getMainExecutor(context)) { event ->
-            if (event is VideoRecordEvent.Finalize) {
+        when (event) {
+            is VideoRecordEvent.Status -> {
+                onStatusAudioAmplitude(event.recordingStats.audioStats.audioAmplitude)
+            }
+            is VideoRecordEvent.Finalize -> {
                 if (!event.hasError()) {
                     val uri = event.outputResults.outputUri
                     if (uri != Uri.EMPTY) onSaved(uri) else onFailed()
-                } else onFailed()
+                } else {
+                    onFailed()
+                }
             }
         }
+    }
 }

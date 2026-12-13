@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kadr</string>
+
+    <string name="mode_auto">Auto</string>
+    <string name="mode_selfie">Selfie</string>
+    <string name="mode_group">Group</string>
+    <string name="mode_flat">Flat / Object</string>
+
+    <!-- Guidance messages -->
+    <string name="g_good">Frame ready — Shoot</string>
+    <string name="g_tilt">Level your phone</string>
+    <string name="g_flat_tilt">Align phone parallel to surface</string>
+    <string name="g_flat_aim">Aim camera straight down at subject</string>
+    <string name="g_step_back">Step back to fit everyone</string>
+    <string name="g_edge_left">Watch the left edge</string>
+    <string name="g_edge_right">Watch the right edge</string>
+    <string name="g_edge_top">Lift camera slightly — head clipped</string>
+    <string name="g_edge_bottom">Lower slightly — face near bottom</string>
+    <string name="g_crowded">Faces crowded — spread out slightly</string>
+    <string name="g_too_close">Move phone slightly back</string>
+    <string name="g_too_far">Move slightly closer</string>
+    <string name="g_backlight">Backlit — turn toward the light</string>
+    <string name="g_low_light">Low light — move to brighter spot</string>
+    <string name="g_no_face">No face detected in frame</string>
+
+    <string name="cd_shutter">Capture photo</string>
+    <string name="cd_flip">Switch camera</string>
+    <string name="cd_guidance_off">Turn off live guidance</string>
+    <string name="cd_guidance_on">Turn on live guidance</string>
+    <string name="cd_last_photo">Gallery and captures</string>
+    <string name="capture_failed">Failed to save photo</string>
+
+    <string name="perm_title">Camera Permission Needed</string>
+    <string name="perm_body">Kadr analyzes frames on-device to guide your framing before you shoot, and uses the microphone for video audio. You can also request AI photo critique after capture.</string>
+    <string name="perm_grant">Allow Camera</string>
+    <string name="perm_settings">Open Settings</string>
+
+    <!-- v0.2 -->
+    <string name="g_center">Center your face in frame</string>
+    <string name="g_group_center">Center the group in frame</string>
+    <string name="g_few_faces">Only one face visible — include others</string>
+
+    <string name="flash_off">Off</string>
+    <string name="flash_torch">Torch</string>
+    <string name="flash_auto">Auto</string>
+    <string name="flash_unavailable">Flash unavailable on this lens</string>
+
+    <string name="wb_auto">Auto</string>
+    <string name="wb_daylight">Daylight</string>
+    <string name="wb_cloudy">Cloudy</string>
+    <string name="wb_incandescent">Warm</string>
+    <string name="wb_fluorescent">Fluorescent</string>
+
+    <string name="tool_macro">Macro</string>
+    <string name="tool_auto_capture">Auto</string>
+    <string name="tool_pro">Pro</string>
+    <string name="tool_settings">Settings</string>
+    <string name="s_seconds">%ss</string>
+
+    <string name="macro_dedicated">Dedicated macro lens active</string>
+    <string name="macro_fallback">No dedicated macro lens — using closest focus</string>
+    <string name="macro_front">Macro is only available on rear camera</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_haptic">Subtle haptic when frame is ready</string>
+    <string name="settings_done">Done</string>
+
+    <string name="pro_title">Pro Controls</string>
+    <string name="pro_smart">Continuous Smart Auto</string>
+    <string name="pro_exposure">Exposure</string>
+    <string name="pro_shutter">Shutter Speed</string>
+    <string name="pro_wb">White Balance</string>
+    <string name="pro_focus">Focus</string>
+    <string name="pro_auto">Auto</string>
+    <string name="pro_display">Viewfinder Tools</string>
+    <string name="pro_histogram">Live Histogram</string>
+    <string name="pro_zebra">Zebra Highlights</string>
+    <string name="pro_golden">Golden Ratio</string>
+    <string name="pro_focus_value">%1$s (0 = ∞ far, max = near)</string>
+
+    <!-- v0.3 -->
+    <string name="g_pitch_toward">Tilt top of phone slightly toward you</string>
+    <string name="g_pitch_away">Tilt top of phone slightly away</string>
+    <string name="g_flat_top">Lower top edge slightly</string>
+    <string name="g_flat_bottom">Lower bottom edge slightly</string>
+    <string name="g_flat_left">Lower left edge slightly</string>
+    <string name="g_flat_right">Lower right edge slightly</string>
+    <string name="g_move_left">Pan slightly left</string>
+    <string name="g_move_right">Pan slightly right</string>
+    <string name="g_move_up">Lift slightly up</string>
+    <string name="g_move_down">Lower slightly down</string>
+    <string name="g_move_closer">Move closer</string>
+    <string name="g_move_farther">Step back</string>
+    <string name="g_lines_tilt">Lines tilted — level the phone</string>
+    <string name="g_dutch_more">Tilt phone a bit more</string>
+    <string name="g_dutch_less">Reduce the tilt angle</string>
+    <string name="g_angle_up">Aim camera slightly up</string>
+    <string name="g_angle_down">Aim camera slightly down</string>
+    <string name="g_eyes">Eyes blinking — hold a moment</string>
+    <string name="g_doc_none">Document edges unclear — place on contrasting surface</string>
+    <string name="g_doc_cropped">Document clipped — pull back slightly</string>
+    <string name="g_doc_far">Move closer to document</string>
+
+    <string name="p_auto">Auto Principles</string>
+    <string name="p_off">None</string>
+    <string name="p_parallel">Parallel</string>
+    <string name="p_symmetry">Symmetry</string>
+    <string name="p_thirds">Rule of Thirds</string>
+    <string name="p_leading">Leading Lines</string>
+    <string name="p_negative">Negative Space</string>
+    <string name="p_frame">Frame in Frame</string>
+    <string name="a_eye">Eye Level</string>
+    <string name="a_low">Low Angle</string>
+    <string name="a_high">High Angle</string>
+    <string name="a_dutch">Dutch Angle</string>
+    <string name="chip_suggest">Suggested: %s</string>
+    <string name="chip_none">No Principles</string>
+    <string name="principle_title">Composition Principle</string>
+
+    <string name="scan_bw">B&amp;W</string>
+    <string name="scan_color">Vivid Color</string>
+    <string name="scan_natural">Natural</string>
+    <string name="scan_saved">Document scan saved</string>
+    <string name="scan_failed">Scan failed — original photo saved</string>
+    <string name="tool_scan">Scan</string>
+
+    <string name="tool_ghost">Ghost</string>
+    <string name="ghost_title">Ghost Reference</string>
+    <string name="ghost_pick">From Gallery</string>
+    <string name="ghost_last">Last Shot</string>
+    <string name="ghost_clear">Clear</string>
+    <string name="ghost_opacity">Opacity</string>
+
+    <string name="wm_kadr">Kadr</string>
+    <string name="wm_date">Date</string>
+    <string name="wm_mode">Mode</string>
+    <string name="wm_all">All</string>
+    <string name="vol_off">Off</string>
+    <string name="vol_shutter">Shutter</string>
+    <string name="vol_auto">Auto Toggle</string>
+    <string name="settings_dir_haptic">Soft haptic for directional cues</string>
+    <string name="settings_watermark">Subtle photo watermark</string>
+    <string name="settings_volume">Volume Buttons</string>
+
+    <string name="level_readout">Roll %1$.1f° · Pitch %2$.1f°</string>
+    <string name="level_readout_flat">X %1$.1f° · Y %2$.1f°</string>
+
+    <!-- v0.4 -->
+    <string name="tool_enhance">Enhance</string>
+    <string name="tool_hdr">HDR</string>
+    <string name="tool_best">Best Shot</string>
+    <string name="hold_steady">Hold steady</string>
+    <string name="hdr_ext_on">Hardware HDR active — live guidance paused</string>
+    <string name="hdr_software">Software HDR enabled (device lacks native HDR)</string>
+    <string name="ae_af_locked">AE / AF Locked</string>
+    <string name="ae_af_unlocked">AE / AF Unlocked</string>
+    <string name="pro_kelvin">Color Temp (approx.)</string>
+    <string name="best_shot_failed">Failed to save best shot</string>
+
+    <!-- v0.5 -->
+    <string name="badge_auto">Auto</string>
+    <string name="badge_auto_idle">Auto · Watching scene</string>
+    <string name="principle_count">%1$d of %2$d</string>
+    <string name="principle_hint">Choose a principle or combine up to 3 compatible ones. Thirds conflicts with Symmetry; Frame conflicts with Negative Space.</string>
+    <string name="principle_sec_comp">Composition</string>
+    <string name="principle_sec_angle">Camera Angle (one)</string>
+    <string name="tool_principles">Principles</string>
+
+    <string name="why_leading">Detected lines leading eye into depth</string>
+    <string name="why_parallel">Detected strong straight lines in scene</string>
+    <string name="why_symmetry">Scene balanced across symmetry axis</string>
+    <string name="why_frame">Subject surrounded by natural frame</string>
+    <string name="why_negative">Wide open space highlights solo subject</string>
+    <string name="why_thirds_face">Face detected — best placed on power point</string>
+    <string name="why_thirds_subject">Clear subject suited for rule of thirds</string>
+    <string name="why_low_tall">Tall verticals — low angle adds grandeur</string>
+    <string name="why_low">Low angle gives subject strong presence</string>
+    <string name="why_high">High angle reveals layout and context</string>
+    <string name="why_dutch">Intentional tilt adds energy and tension</string>
+
+    <string name="dir_left">left</string>
+    <string name="dir_right">right</string>
+    <string name="dir_up">up</string>
+    <string name="dir_down">down</string>
+    <string name="coach_thirds">Move slightly %1$s to place subject on intersection</string>
+    <string name="coach_symmetry">Move slightly %1$s to align symmetry axis</string>
+    <string name="coach_frame">Move slightly %1$s to center subject inside frame</string>
+    <string name="coach_negative">Move slightly %1$s to isolate subject in space</string>
+    <string name="coach_negative_far">Step back slightly to give subject breathing room</string>
+    <string name="coach_leading">Move slightly %1$s so lines lead to subject</string>
+    <string name="coach_lines_tilt">Level phone to align lines with frame</string>
+    <string name="coach_low_up">Tilt camera upward for low angle</string>
+    <string name="coach_high_down">Tilt camera downward for high angle</string>
+    <string name="coach_eye_up">Raise camera slightly to eye level</string>
+    <string name="coach_eye_down">Lower camera slightly to eye level</string>
+
+    <!-- Studio -->
+    <string name="tool_studio">Studio</string>
+    <string name="studio_title">Quality &amp; Upscale Studio</string>
+    <string name="studio_last">Last Shot</string>
+    <string name="studio_upload">Pick from Gallery</string>
+    <string name="studio_pick_hint">Pick 1 photo (or up to 6 burst shots to merge and denoise)</string>
+    <string name="studio_selected">Selected: %d</string>
+    <string name="studio_merge">Merge frames to reduce noise</string>
+    <string name="studio_levels">Resolution</string>
+    <string name="studio_format">Format</string>
+    <string name="studio_features">Enhancements</string>
+    <string name="studio_dims">%1$d × %2$d</string>
+    <string name="studio_size">~%s MB</string>
+    <string name="studio_est_note">File size is approximate and updates with format or resolution.</string>
+    <string name="studio_capped">Device memory capped</string>
+    <string name="studio_start">Process &amp; Save</string>
+    <string name="studio_working">Processing… %d%%</string>
+    <string name="studio_done">Saved to Pictures/Kadr</string>
+    <string name="studio_failed">Processing failed (memory or unsupported file). Try lower resolution.</string>
+    <string name="studio_no_image">Select a photo first</string>
+    <string name="studio_before">Before</string>
+    <string name="studio_after">After</string>
+    <string name="studio_tap_compare">Drag divider to compare · Pinch to zoom</string>
+    <string name="studio_close">Close</string>
+    <string name="q_original">Original</string>
+    <string name="q_x2">Upscale ×2</string>
+    <string name="q_4k">4K Quality</string>
+    <string name="q_ultra">Ultra (up to 8K)</string>
+    <string name="f_jpeg90">JPEG 90</string>
+    <string name="f_jpeg98">JPEG 98</string>
+    <string name="f_png">PNG</string>
+    <string name="f_webp">WebP 95</string>
+    <string name="feat_wb">Auto White Balance</string>
+    <string name="feat_defringe">Chromatic Defringe</string>
+    <string name="feat_harmony">Color Harmony &amp; Skin Tone</string>
+    <string name="feat_clarity">Multi-Scale Clarity &amp; Detail</string>
+    <string name="feat_lift">Deep Shadow Lift</string>
+    <string name="feat_rolloff">Highlight &amp; Saturation Rolloff</string>
+
+    <!-- Video -->
+    <string name="tool_video">Video</string>
+    <string name="video_title">Video Capture</string>
+    <string name="video_photo">Photo</string>
+    <string name="video_video">Video</string>
+    <string name="video_quality">Video Quality</string>
+    <string name="video_lens">Lens</string>
+    <string name="video_front">Front</string>
+    <string name="video_back">Rear</string>
+    <string name="video_hint">Tap outside panel to close</string>
+    <string name="video_rec">REC</string>
+    <string name="video_saved">Video saved</string>
+    <string name="video_failed">Failed to save video</string>
+    <string name="video_stop_first">Stop recording first</string>
+    <string name="cd_video">Record video</string>
+    <string name="kind_rear_photo">Rear Photo</string>
+    <string name="kind_video">Video</string>
+    <string name="kind_front_selfie">Front Selfie</string>
+    <string name="cd_kind_switch">Switch capture mode</string>
+
+    <!-- v0.8 Comprehensive Upgrades -->
+    <string name="lang_title">App Language</string>
+    <string name="lang_ar">العربية</string>
+    <string name="lang_en">English</string>
+    <string name="lang_auto">Auto</string>
+
+    <string name="cd_aspect">Frame aspect ratio</string>
+    <string name="cd_zoom_preset">Zoom %s</string>
+    <string name="tool_more">More</string>
+    <string name="tools_sheet_title">Camera Tools</string>
+    <string name="tools_cat_quality">Quality &amp; Processing</string>
+    <string name="tools_cat_assist">Shooting Aids</string>
+
+    <string name="video_pause">Pause</string>
+    <string name="video_resume">Resume</string>
+    <string name="video_paused">PAUSED</string>
+    <string name="video_fps_30">30fps</string>
+    <string name="video_fps_60">60fps</string>
+    <string name="video_stab">Video Stabilization</string>
+    <string name="video_audio_muted">Muted (no mic permission)</string>
+
+    <string name="principle_guide_btn">Guide</string>
+    <string name="principle_guide_title">Composition &amp; Angle Guide</string>
+    <string name="guide_thirds_desc">Place main subject or eyes on one of the 4 grid intersections for natural balance.</string>
+    <string name="guide_symmetry_desc">Mirror both sides across the central axis for architecture and reflections.</string>
+    <string name="guide_parallel_desc">Keep vertical and horizontal architectural lines straight with zero tilt.</string>
+    <string name="guide_leading_desc">Use paths, fences, or diagonals to guide the viewer’s eye into the scene.</string>
+    <string name="guide_negative_desc">Leave generous clean space around a single subject for bold minimalism.</string>
+    <string name="guide_frame_desc">Frame your subject inside doorways, windows, or natural arches.</string>
+    <string name="guide_angles_desc">Eye level feels natural; Low adds power; High shows context; Dutch adds motion.</string>
+
+    <string name="studio_preset_label">Quick Presets</string>
+    <string name="preset_balanced">Balanced</string>
+    <string name="preset_portrait">Soft Portrait</string>
+    <string name="preset_night">Night Rescue</string>
+    <string name="preset_doc">Crisp Detail</string>
+    <string name="studio_ai_suggest">AI Advisor</string>
+    <string name="studio_ai_applied">AI recommendation applied</string>
+    <string name="studio_empty_title">Select a Photo to Begin</string>
+    <string name="studio_empty_sub">Pick 1 shot or merge up to 6 burst frames for denoising and upscaling.</string>
+
+    <string name="gallery_title">Kadr Gallery</string>
+    <string name="gallery_tab_all">All</string>
+    <string name="gallery_tab_photos">Photos</string>
+    <string name="gallery_tab_videos">Videos</string>
+    <string name="gallery_empty_title">No Captures Yet</string>
+    <string name="gallery_empty_body">Snap your first photo or video and it will appear here ready for review and editing.</string>
+    <string name="gallery_back">Back</string>
+    <string name="gallery_exif">Shot Metadata (EXIF)</string>
+    <string name="gallery_send_studio">Edit in Studio</string>
+    <string name="gallery_set_ghost">Use as Ghost</string>
+    <string name="gallery_ghost_done">Set as ghost reference</string>
+    <string name="gallery_share">Share</string>
+    <string name="gallery_delete">Delete</string>
+    <string name="gallery_delete_confirm">Delete File?</string>
+    <string name="gallery_delete_msg">This capture will be permanently deleted from your device.</string>
+    <string name="gallery_cancel">Cancel</string>
+    <string name="gallery_ai_critique">AI Photo Coach</string>
+    <string name="exif_camera">Device</string>
+    <string name="exif_iso">ISO</string>
+    <string name="exif_shutter">Shutter</string>
+    <string name="exif_aperture">Aperture</string>
+    <string name="exif_focal">Focal Length</string>
+    <string name="exif_dims">Dimensions</string>
+    <string name="exif_date">Date</string>
+    <string name="exif_none">Unavailable</string>
+
+    <string name="ai_title">AI Photo Coach</string>
+    <string name="ai_analyzing">Analyzing composition, lighting &amp; color…</string>
+    <string name="ai_score">Artistic Score: %d / 10</string>
+    <string name="ai_strengths">Strengths</string>
+    <string name="ai_improvements">What to Improve</string>
+    <string name="ai_next_principles">Suggested Principles Next Shot</string>
+    <string name="ai_studio_tip">Studio Recommendation</string>
+    <string name="ai_apply_studio">Apply Preset in Studio</string>
+    <string name="ai_retry">Retry Analysis</string>
+    <string name="ai_timeout_err">AI analysis timed out. Check connection and try again.</string>
+    <string name="ai_empty_err">AI returned an empty response. Please try again.</string>
+
+    <!-- v0.9: Cloud Sync & Google Sign-In -->
+    <string name="auth_title">Welcome to Kadr</string>
+    <string name="auth_subtitle">Sign in with Google to securely sync your Studio presets, AI Photo Coach critiques, and camera preferences.</string>
+    <string name="auth_google_btn">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_sign_out">Sign Out</string>
+    <string name="auth_account_title">Connected Google Account</string>
+    <string name="auth_signed_in_as">Signed in as %s</string>
+
+    <string name="tool_cloud">Cloud</string>
+    <string name="cloud_title">Kadr Cloud Journal</string>
+    <string name="cloud_tab_critiques">AI Critiques</string>
+    <string name="cloud_tab_recipes">Studio Presets</string>
+    <string name="cloud_empty_critiques">No saved critiques yet. Analyze any photo with AI Coach and save its report here.</string>
+    <string name="cloud_empty_recipes">No saved presets yet. Tune Studio enhancements and save your favorite recipe to sync.</string>
+    <string name="cloud_save_critique">Save to Cloud</string>
+    <string name="cloud_critique_saved">Critique saved to cloud</string>
+    <string name="cloud_save_recipe">Save Preset to Cloud</string>
+    <string name="cloud_recipe_name_hint">Preset name (e.g. Warm Portrait)</string>
+    <string name="cloud_recipe_save_btn">Save</string>
+    <string name="cloud_recipe_saved">Preset saved to cloud</string>
+    <string name="cloud_apply_recipe">Apply in Studio</string>
+    <string name="cloud_sync_prefs">Sync Preferences to Cloud</string>
+    <string name="cloud_prefs_synced">Preferences synced to cloud</string>
+</resources>

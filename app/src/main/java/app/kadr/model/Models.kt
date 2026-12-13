@@ -1,8 +1,21 @@
 package app.kadr.model
 
 import android.hardware.camera2.CaptureRequest
+import android.net.Uri
 import androidx.annotation.StringRes
 import app.kadr.R
+
+enum class AppLang(@StringRes val labelRes: Int, val tag: String?) {
+    AR(R.string.lang_ar, "ar"),
+    EN(R.string.lang_en, "en"),
+    AUTO(R.string.lang_auto, null)
+}
+
+enum class AspectMode(val label: String, val ratio: Float) {
+    RATIO_4_3("4:3", 3f / 4f),
+    RATIO_16_9("16:9", 9f / 16f),
+    RATIO_1_1("1:1", 1f)
+}
 
 enum class ShootMode(@StringRes val labelRes: Int) {
     AUTO(R.string.mode_auto),
@@ -33,7 +46,6 @@ enum class Principle(@StringRes val labelRes: Int) {
     val isAngle: Boolean get() = this == EYE || this == LOW || this == HIGH || this == DUTCH
     val isComposition: Boolean get() = !isAngle && this != AUTO && this != OFF
 
-    /** مبدآن لا يجتمعان: الأثلاث (عنصر خارج المنتصف) ضد التماثل (منتصف)، والإطار ضد الفضاء السلبي. */
     private fun clashes(o: Principle) =
         (this == THIRDS && o == SYMMETRY) || (this == SYMMETRY && o == THIRDS) ||
             (this == FRAME && o == NEGATIVE) || (this == NEGATIVE && o == FRAME)
@@ -41,7 +53,6 @@ enum class Principle(@StringRes val labelRes: Int) {
     companion object {
         const val MAX_COMBO = 3
 
-        /** اختيار متعدد: تلقائي/بدون حصريان، زاوية واحدة فقط، التعارضات تُستبدل، وحد أقصى 3. */
         fun toggle(cur: Set<Principle>, p: Principle): Set<Principle> {
             if (p == AUTO || p == OFF) return setOf(p)
             val base = cur.filter { it != AUTO && it != OFF }.toMutableList()
@@ -70,6 +81,21 @@ enum class VolumeAction(@StringRes val labelRes: Int) {
     OFF(R.string.vol_off), SHUTTER(R.string.vol_shutter), AUTO_TOGGLE(R.string.vol_auto)
 }
 
+enum class StudioPreset(
+    @StringRes val labelRes: Int,
+    val wb: Boolean,
+    val defringe: Boolean,
+    val harmony: Boolean,
+    val clarity: Boolean,
+    val lift: Boolean,
+    val rolloff: Boolean
+) {
+    BALANCED(R.string.preset_balanced, true, true, true, true, true, true),
+    PORTRAIT(R.string.preset_portrait, true, false, true, false, true, true),
+    NIGHT(R.string.preset_night, true, true, true, true, true, false),
+    DOCUMENT(R.string.preset_doc, true, true, false, true, false, true)
+}
+
 data class ProState(
     val smartAuto: Boolean = true,
     val exposureManual: Boolean = false,
@@ -83,7 +109,7 @@ data class ProState(
 )
 
 data class CameraOptions(
-    val flash: FlashMode = FlashMode.AUTO,          // الافتراضي: تلقائي عند كل فتح للتطبيق
+    val flash: FlashMode = FlashMode.AUTO,
     val macro: Boolean = false,
     val autoCapture: Boolean = false,
     val autoDelayMs: Long = 1000L,
@@ -96,12 +122,16 @@ data class CameraOptions(
     val wmStyle: WatermarkStyle = WatermarkStyle.KADR,
     val volume: VolumeAction = VolumeAction.OFF,
     val pro: ProState = ProState(),
-    val enhance: Boolean = true,      // تحسين الجودة بعد الالتقاط (افتراضي مفعّل)
-    val hdr: Boolean = false,         // HDR الأصلي (Extension) لو مدعوم + رفع الظلال برمجياً
-    val bestShot: Boolean = false,    // اللقطة الأنقى: 3 إطارات واختيار الأحد
-    val histogram: Boolean = false,   // هستوجرام سطوع حي على المعاينة
-    val zebra: Boolean = false,       // زيبرا: خطوط على الأماكن المحروقة في الإضاءة
-    val golden: Boolean = false       // خطوط النسبة الذهبية فوق المعاينة
+    val enhance: Boolean = true,
+    val hdr: Boolean = false,
+    val bestShot: Boolean = false,
+    val histogram: Boolean = false,
+    val zebra: Boolean = false,
+    val golden: Boolean = false,
+    val aspect: AspectMode = AspectMode.RATIO_4_3,
+    val lang: AppLang = AppLang.AR,
+    val videoFps60: Boolean = false,
+    val videoStabilization: Boolean = true
 )
 
 data class CameraCaps(
@@ -114,18 +144,17 @@ data class CameraCaps(
     val minFocusDiopter: Float = 0f,
     val macroAf: Boolean = false,
     val awbModes: Set<Int> = emptySet(),
-    val manualWb: Boolean = false
+    val manualWb: Boolean = false,
+    val minZoom: Float = 1f,
+    val maxZoom: Float = 1f,
+    val supports60Fps: Boolean = false,
+    val supportsStabilization: Boolean = false
 )
 
 data class DeviceTilt(val rollDeg: Float, val flatDeg: Float, val gx: Float, val gy: Float) {
     companion object { val Upright = DeviceTilt(0f, 90f, 0f, 1f) }
 }
 
-/**
- * حالة الاتزان المزدوج.
- * غير المسطح: offsetDeg = Roll (أفقي)، pitchDev = flatDeg-90 (رأسي: موجب = أعلى الهاتف مائل ناحية المستخدم).
- * المسطح: offsetDeg = زاوية الميل الكلية عن السطح الأفقي، و gx/gy مركّبتا الميل على المحورين.
- */
 data class LevelState(
     val valid: Boolean = false,
     val isLevel: Boolean = false,
@@ -147,21 +176,19 @@ data class FaceBox(
     val area get() = width.coerceAtLeast(0f) * height.coerceAtLeast(0f)
 }
 
-/** إحصاءات مشهد خفيفة من شبكة سطوع 80×60 (بإحداثيات الشاشة). */
 data class SceneStats(
-    val lineDevDeg: Float,        // انحراف الخطوط المسيطرة عن الأفقي/الرأسي
-    val lineStrength: Float,      // 0..1 قوة انتظام الخطوط على المحاور
-    val verticalBias: Float,      // 0..1 غلبة الخطوط الرأسية (مباني)
-    val diagShare: Float,         // نسبة الخطوط القطرية (خطوط قائدة)
+    val lineDevDeg: Float,
+    val lineStrength: Float,
+    val verticalBias: Float,
+    val diagShare: Float,
     val symV: Float, val symVOffset: Float,
     val symH: Float, val symHOffset: Float,
     val subjectX: Float, val subjectY: Float,
     val subjectSpread: Float, val subjectStrength: Float,
-    val emptiness: Float,         // نسبة المساحة الفارغة (فضاء سلبي)
-    val framed: Boolean           // إطار داخل إطار
+    val emptiness: Float,
+    val framed: Boolean
 )
 
-/** رباعي المستند بإحداثيات مطبّعة بالترتيب: أعلى-يسار، أعلى-يمين، أسفل-يمين، أسفل-يسار. */
 data class DocQuad(
     val points: List<Pair<Float, Float>>,
     val areaFrac: Float,
@@ -175,8 +202,8 @@ data class FrameAnalysis(
     val scene: SceneStats? = null,
     val doc: DocQuad? = null,
     val geo: SceneGeometry? = null,
-    val hist: List<Int> = emptyList(),   // هستوجرام سطوع حي: 32 خانة من شبكة 80×60
-    val hot: List<Int> = emptyList()      // خلايا محروقة (سطوع ≥ 245) بنفس الشبكة، للزيبرا
+    val hist: List<Int> = emptyList(),
+    val hot: List<Int> = emptyList()
 ) {
     companion object { val EMPTY = FrameAnalysis() }
 }
@@ -217,6 +244,54 @@ enum class GuidanceKey(@StringRes val textRes: Int, val priority: Int) {
     TOO_FAR(R.string.g_too_far, 4),
     FEW_FACES(R.string.g_few_faces, 5),
     NO_FACE(R.string.g_no_face, 5),
-    /** "الكادر تمام — صوّر": الحالة الخضراء. */
     GOOD(R.string.g_good, 99)
+}
+
+data class GalleryItem(
+    val id: Long,
+    val uri: Uri,
+    val isVideo: Boolean,
+    val displayName: String,
+    val dateAddedSec: Long,
+    val sizeBytes: Long,
+    val width: Int,
+    val height: Int,
+    val durationMs: Long = 0L
+)
+
+data class ExifDetails(
+    val cameraModel: String? = null,
+    val iso: String? = null,
+    val shutter: String? = null,
+    val aperture: String? = null,
+    val focalLength: String? = null,
+    val dateTaken: String? = null,
+    val dimensions: String? = null
+)
+
+data class StudioRecipeSuggestion(
+    val wb: Boolean = true,
+    val defringe: Boolean = true,
+    val harmony: Boolean = true,
+    val clarity: Boolean = true,
+    val lift: Boolean = true,
+    val rolloff: Boolean = true
+)
+
+data class AiCritique(
+    val overallScore: Int,
+    val headline: String,
+    val strengths: List<String>,
+    val improvements: List<String>,
+    val suggestedPrinciples: List<String>,
+    val studioHint: String,
+    val recipe: StudioRecipeSuggestion
+)
+
+sealed interface AiCritiqueState {
+    data object Idle : AiCritiqueState
+    data object Loading : AiCritiqueState
+    data class Streaming(val partialText: String) : AiCritiqueState
+    data class Success(val critique: AiCritique) : AiCritiqueState
+    data class Error(val message: String) : AiCritiqueState
 }

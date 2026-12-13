@@ -8,40 +8,51 @@ import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.ColorSpaceTransform
 import android.hardware.camera2.params.RggbChannelVector
-import androidx.camera.camera2.interop.Camera2Interop
-import androidx.camera.core.FocusMeteringAction
-import androidx.camera.core.MeteringPointFactory
-import androidx.camera.core.Preview
-import java.util.concurrent.TimeUnit
-import kotlin.math.ln
-import kotlin.math.pow
+import android.util.Range
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.MeteringPointFactory
+import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
+import app.kadr.model.AspectMode
 import app.kadr.model.CameraCaps
 import app.kadr.model.ProState
 import app.kadr.model.WbMode
+import java.util.concurrent.TimeUnit
+import kotlin.math.ln
+import kotlin.math.pow
 
-/** 4:3 للمعاينة والتحليل: أكبر مساحة من المستشعر، وتطابق صورة الالتقاط بدون قص. */
-fun ratio43Selector(): ResolutionSelector = ResolutionSelector.Builder()
-    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-    .build()
+fun ratioSelector(aspect: AspectMode = AspectMode.RATIO_4_3): ResolutionSelector =
+    ResolutionSelector.Builder()
+        .setAspectRatioStrategy(
+            when (aspect) {
+                AspectMode.RATIO_16_9 -> AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                else -> AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+            }
+        )
+        .build()
 
-/** التقاط بأعلى دقة متاحة للكاميرا (غالباً 12MP+ أي أعلى بكثير من FHD) وأعلى جودة JPEG وتقليل تشويش. */
-fun createImageCapture(): ImageCapture = ImageCapture.Builder()
+fun createImageCapture(aspect: AspectMode = AspectMode.RATIO_4_3): ImageCapture = ImageCapture.Builder()
     .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
     .setJpegQuality(98)
     .setResolutionSelector(
         ResolutionSelector.Builder()
-            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .setAspectRatioStrategy(
+                when (aspect) {
+                    AspectMode.RATIO_16_9 -> AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                    else -> AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                }
+            )
             .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
             .build()
     )
@@ -54,10 +65,18 @@ fun readCaps(camera: Camera): CameraCaps {
     val afModes = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
     val awb = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES)
     val capab = info.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+    val fpsRanges = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+    val stabModes = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
     val manualWb = capab?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_POST_PROCESSING) == true &&
         awb?.contains(CaptureRequest.CONTROL_AWB_MODE_OFF) == true
     val shutterMin = (exp?.lower ?: 125_000L).coerceAtLeast(125_000L)
     val shutterMax = (exp?.upper ?: 100_000_000L).coerceAtMost(250_000_000L).coerceAtLeast(shutterMin * 2)
+    val zoomState = camera.cameraInfo.zoomState.value
+    val supports60 = fpsRanges?.any { it.upper >= 60 } == true
+    val supportsStab = stabModes?.any {
+        it != CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
+    } == true
+
     return CameraCaps(
         hasFlash = camera.cameraInfo.hasFlashUnit(),
         manualExposure = iso != null && exp != null,
@@ -68,14 +87,24 @@ fun readCaps(camera: Camera): CameraCaps {
         minFocusDiopter = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f,
         macroAf = afModes?.contains(CaptureRequest.CONTROL_AF_MODE_MACRO) == true,
         awbModes = awb?.toSet() ?: emptySet(),
-        manualWb = manualWb
+        manualWb = manualWb,
+        minZoom = zoomState?.minZoomRatio ?: 1f,
+        maxZoom = zoomState?.maxZoomRatio ?: 1f,
+        supports60Fps = supports60,
+        supportsStabilization = supportsStab
     )
 }
 
-/** يطبّق القيم اليدوية عبر Camera2 interop. الباقي يبقى تلقائياً. الاستدعاء يستبدل أي خيارات سابقة بالكامل. */
 fun applyProControls(
-    camera: Camera, pro: ProState, macro: Boolean, macroDedicated: Boolean, caps: CameraCaps,
-    aeLock: Boolean = false
+    camera: Camera,
+    pro: ProState,
+    macro: Boolean,
+    macroDedicated: Boolean,
+    caps: CameraCaps,
+    aeLock: Boolean = false,
+    videoMode: Boolean = false,
+    fps60: Boolean = false,
+    stabilization: Boolean = true
 ) {
     runCatching {
         val b = CaptureRequestOptions.Builder()
@@ -89,7 +118,6 @@ fun applyProControls(
         val ccm = AwbProbe.ccm
         val base = AwbProbe.gains
         if (pro.kelvinManual && caps.manualWb && ccm != null && base != null) {
-            // كلفن يدوي: تعويض نسبي فوق آخر قيم AWB تلقائية حقيقية (gains + مصفوفة اللون)
             val rel = kelvinRelative(pro.kelvin)
             b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
             b.setCaptureRequestOption(CaptureRequest.COLOR_CORRECTION_MODE, CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX)
@@ -101,7 +129,7 @@ fun applyProControls(
         } else if (pro.wb != WbMode.AUTO && pro.wb.awb in caps.awbModes) {
             b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, pro.wb.awb)
         }
-        if (aeLock) {   // قفل حقيقي للتعريض وتوازن الأبيض
+        if (aeLock) {
             b.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
             b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_LOCK, true)
         }
@@ -111,14 +139,22 @@ fun applyProControls(
         } else if (macro && !macroDedicated && caps.macroAf) {
             b.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_MACRO)
         }
+        if (videoMode) {
+            if (fps60 && caps.supports60Fps) {
+                b.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(60, 60))
+            }
+            if (caps.supportsStabilization) {
+                b.setCaptureRequestOption(
+                    CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                    if (stabilization) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                    else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
+                )
+            }
+        }
         Camera2CameraControl.from(camera.cameraControl).setCaptureRequestOptions(b.build())
     }
 }
 
-/**
- * يدوّر على كاميرات الخلف المكشوفة لـ CameraX عن كاميرا أقرب تركيز (عدسة ماكرو/ألترا وايد بتركيز قريب).
- * يرجّع null لو مفيش كاميرا أفضل بوضوح، فيستخدم التطبيق الكاميرا الرئيسية بأقرب تركيز.
- */
 fun findMacroSelector(provider: ProcessCameraProvider): CameraSelector? = runCatching {
     fun back(i: CameraInfo) = Camera2CameraInfo.from(i)
         .getCameraCharacteristic(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
@@ -139,7 +175,6 @@ fun findMacroSelector(provider: ProcessCameraProvider): CameraSelector? = runCat
         .build()
 }.getOrNull()
 
-/** يلتقط آخر gains ومصفوفة لون حقيقية من AWB التلقائي (لا يحدّث أثناء الوضع اليدوي). */
 object AwbProbe {
     @Volatile var gains: RggbChannelVector? = null
     @Volatile var ccm: ColorSpaceTransform? = null
@@ -153,9 +188,8 @@ object AwbProbe {
     }
 }
 
-/** معاينة CameraX مع مجسّ AWB. */
-fun createPreview(): Preview {
-    val b = Preview.Builder().setResolutionSelector(ratio43Selector())
+fun createPreview(aspect: AspectMode = AspectMode.RATIO_4_3): Preview {
+    val b = Preview.Builder().setResolutionSelector(ratioSelector(aspect))
     Camera2Interop.Extender(b).setSessionCaptureCallback(AwbProbe.callback)
     return b.build()
 }
@@ -168,14 +202,12 @@ private fun kelvinRgb(k: Int): Triple<Double, Double, Double> {
     return Triple(r.coerceIn(1.0, 255.0), g.coerceIn(1.0, 255.0), b.coerceIn(1.0, 255.0))
 }
 
-/** معاملا تعديل (أحمر، أزرق) نسبةً لـ 5500K: أعلى كلفن = صورة أدفأ، أقل = أبرد. */
 private fun kelvinRelative(k: Int): Pair<Float, Float> {
     val (r, g, b) = kelvinRgb(k)
     val (r0, g0, b0) = kelvinRgb(5500)
     return Pair(((g / r) / (g0 / r0)).toFloat().coerceIn(0.5f, 2f), ((g / b) / (g0 / b0)).toFloat().coerceIn(0.5f, 2f))
 }
 
-/** تركيز + قياس تعريض + توازن أبيض عند نقطة. lock = بدون إلغاء تلقائي (يثبّت AF). */
 fun focusAt(camera: Camera, factory: MeteringPointFactory, x: Float, y: Float, lock: Boolean) {
     runCatching {
         val p = factory.createPoint(x, y)

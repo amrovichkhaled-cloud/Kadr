@@ -18,8 +18,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.stringResource
@@ -27,24 +25,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kadr.R
+import app.kadr.model.CoachState
 import app.kadr.model.DeviceTilt
 import app.kadr.model.DocQuad
-import app.kadr.model.CoachState
 import app.kadr.model.LevelState
 import app.kadr.model.ShootMode
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.math.asin
 import kotlin.math.abs
-import kotlin.math.cos
+import kotlin.math.asin
 import kotlin.math.hypot
-import kotlin.math.sin
 
-/**
- * الدليل البصري حسب الوضع (خفيف وبدون ازدحام) + مؤشرات الاتزان المزدوج + مخطط المستند. (سهم الحركة ورسوم المبادئ في CoachOverlay)
- *  - تلقائي: شبكة أثلاث + خط أفق.  - سيلفي: بيضاوي للوجه.  - جماعي: إطار آمن واسع.
- *  - مسطح: إطار مستند + فقاعة ميزان ثنائية المحور.
- * يقرأ Flow الحساس مباشرة فيبقى إعادة التركيب محصوراً هنا، والرسم كله داخل Canvas واحد.
- */
 @Composable
 fun GuideOverlay(
     mode: ShootMode,
@@ -60,7 +50,7 @@ fun GuideOverlay(
     val level by levelFlow.collectAsStateWithLifecycle()
     val doc by docFlow.collectAsStateWithLifecycle()
     val coachS = coachFlow.collectAsStateWithLifecycle()
-    // الاستقامة تُحتسب مع المبدأ المختار: مع «مائلة» يكون الميل المطلوب هو الأخضر، ومع زاوية مثبتة يكون النطاق الرأسي هو المعيار
+
     val rollGood by remember(coachFlow) { derivedStateOf { coachS.value.let { if (it.enabled) it.rollGood else level.rollOk } } }
     val pitchGood by remember(coachFlow) { derivedStateOf { coachS.value.let { if (it.enabled) it.pitchGood else level.pitchOk } } }
     val bothGood = if (mode == ShootMode.FLAT) level.isLevel else rollGood && pitchGood
@@ -95,7 +85,6 @@ fun GuideOverlay(
                     drawRoundRect(guide, Offset(w * 0.10f, h * 0.14f), Size(w * 0.8f, h * 0.72f), CornerRadius(8.dp.toPx()), style = Stroke(mid))
             }
 
-            // مخطط المستند المكتشف
             val quad = doc
             if (showDoc && quad != null && quad.points.size == 4) {
                 val path = Path()
@@ -105,7 +94,7 @@ fun GuideOverlay(
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 path.close()
-                drawPath(path, KadrGood.copy(alpha = 0.14f), style = Fill)
+                drawPath(path, KadrGood.copy(alpha = 0.14f))
                 drawPath(path, KadrGood, style = Stroke(3.dp.toPx()))
             }
 
@@ -114,7 +103,6 @@ fun GuideOverlay(
                 val stroke = 3.dp.toPx()
 
                 if (mode == ShootMode.FLAT) {
-                    // فقاعة ميزان: الدائرة = الهدف، والنقطة تتحرك ناحية الجهة الأعلى على المحورين
                     val r = 56.dp.toPx()
                     val bubble = 11.dp.toPx()
                     drawCircle(color.copy(alpha = 0.7f), r, center, style = Stroke(mid))
@@ -127,7 +115,6 @@ fun GuideOverlay(
                     if (len > maxLen) { ox *= maxLen / len; oy *= maxLen / len }
                     drawCircle(color, bubble, center + Offset(ox, oy))
                 } else {
-                    // الأفقي: خط أفق متحرك
                     val half = w * 0.26f
                     val gap = 14.dp.toPx()
                     val tickInner = half + 14.dp.toPx()
@@ -144,11 +131,10 @@ fun GuideOverlay(
                         drawLine(color, Offset(center.x + gap, center.y), Offset(center.x + half, center.y), stroke, StrokeCap.Round)
                         drawCircle(color, 3.dp.toPx(), center)
                     }
-                    // الرأسي: شريط على الحافة، العلامة تصعد لو الكاميرا تنظر لأعلى
                     val trackX = w - 16.dp.toPx()
                     val trackHalf = 56.dp.toPx()
                     val band = coachS.value.angleBand
-                    val range = if (band != null) 35f else 15f          // مع زاوية مثبتة/مقترحة يتسع الشريط ويُظلَّل النطاق المطلوب
+                    val range = if (band != null) 35f else 15f
                     drawLine(Color.White.copy(alpha = 0.3f), Offset(trackX, center.y - trackHalf), Offset(trackX, center.y + trackHalf), 2.dp.toPx(), StrokeCap.Round)
                     if (band != null) {
                         val yHi = center.y - (band.endInclusive / range).coerceIn(-1f, 1f) * trackHalf
@@ -163,7 +149,6 @@ fun GuideOverlay(
                     drawCircle(pitchColor, 5.dp.toPx(), Offset(trackX, markY))
                 }
             }
-
         }
 
         if (level.valid) {
@@ -176,8 +161,8 @@ fun GuideOverlay(
             }
             Text(
                 text,
-                color = if (level.isLevel) KadrGood else Color.White.copy(alpha = 0.8f),
-                fontSize = 11.sp,
+                color = if (level.isLevel) KadrGood else Color.White.copy(alpha = 0.85f),
+                style = KadrMonoStyle.copy(fontSize = 11.sp),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)
             )
         }
