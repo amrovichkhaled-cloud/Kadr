@@ -136,6 +136,18 @@ class AiPhotoCoachRepository {
         } ?: throw IllegalStateException("Unable to decode photo for analysis.")
 
         try {
+            withContext(Dispatchers.IO) {
+                com.google.android.gms.tasks.Tasks.await(
+                    com.google.firebase.appcheck.FirebaseAppCheck.getInstance().getAppCheckToken(true),
+                    8,
+                    java.util.concurrent.TimeUnit.SECONDS
+                )
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "App Check refresh warning: ${e.message}")
+        }
+
+        try {
             val langInstruction = if (isEnglish) {
                 "Respond in clear, friendly everyday English that any phone photographer can easily apply."
             } else {

@@ -152,14 +152,33 @@ fun AiCoachSheet(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(state.message, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
-                            Button(
-                                onClick = onRetry,
-                                colors = ButtonDefaults.buttonColors(containerColor = c.rec, contentColor = Color.White),
-                                modifier = Modifier.testTag("ai_retry_button")
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.size(6.dp))
-                                Text(stringResource(R.string.ai_retry))
+                                Button(
+                                    onClick = onRetry,
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.rec, contentColor = Color.White),
+                                    modifier = Modifier.weight(1f).testTag("ai_retry_button")
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.size(6.dp))
+                                    Text(stringResource(R.string.ai_retry), maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        try {
+                                            com.google.firebase.appcheck.FirebaseAppCheck.getInstance().getAppCheckToken(true)
+                                        } catch (_: Exception) {}
+                                        onRetry()
+                                    },
+                                    border = BorderStroke(1.dp, c.quality),
+                                    modifier = Modifier.weight(1f).testTag("ai_fix_security_button")
+                                ) {
+                                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = c.quality, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.size(6.dp))
+                                    Text(stringResource(R.string.ai_fix_security), color = c.quality, maxLines = 1)
+                                }
                             }
                         }
                     }

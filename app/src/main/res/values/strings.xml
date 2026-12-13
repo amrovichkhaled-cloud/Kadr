@@ -372,4 +372,6 @@
     <string name="update_latest">أنت تستخدم أحدث إصدار من Kadr بالفعل!</string>
     <string name="update_downloading">جاري تنزيل التحديث وتجهيزه...</string>
     <string name="update_ready">التحديث جاهز، جاري فتح برنامج التثبيت...</string>
+    <string name="ai_fix_security">إصلاح أمان وفحص الذكاء الاصطناعي</string>
+    <string name="ai_security_fixed">تم تحديث وتثبيت رموز الأمان بنجاح!</string>
 </resources>
