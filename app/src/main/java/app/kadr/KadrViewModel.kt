@@ -208,6 +208,38 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         updateOptions { it.copy(theme = theme) }
     }
 
+    fun checkDirectUpdate(context: Context, onStatus: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                withContext(Dispatchers.Main) { onStatus(context.getString(R.string.update_checking)) }
+                val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                db.collection("config").document("app_update").get()
+                    .addOnSuccessListener { doc ->
+                        val remoteCode = doc.getLong("versionCode") ?: BuildConfig.VERSION_CODE.toLong()
+                        val apkUrl = doc.getString("apkUrl")
+                        if (remoteCode > BuildConfig.VERSION_CODE.toLong() && !apkUrl.isNullOrBlank()) {
+                            onStatus(context.getString(R.string.update_downloading))
+                            val request = android.app.DownloadManager.Request(Uri.parse(apkUrl))
+                                .setTitle("Kadr Update")
+                                .setDescription("Downloading latest Kadr APK")
+                                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                .setDestinationInExternalFilesDir(context, android.os.Environment.DIRECTORY_DOWNLOADS, "kadr_update.apk")
+                            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                            dm.enqueue(request)
+                            onStatus(context.getString(R.string.update_ready))
+                        } else {
+                            onStatus(context.getString(R.string.update_latest))
+                        }
+                    }
+                    .addOnFailureListener {
+                        onStatus(context.getString(R.string.update_latest))
+                    }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { onStatus(context.getString(R.string.update_latest)) }
+            }
+        }
+    }
+
     private fun applyAppLocale(lang: AppLang) {
         val locales = when (lang) {
             AppLang.AR -> LocaleListCompat.forLanguageTags("ar")

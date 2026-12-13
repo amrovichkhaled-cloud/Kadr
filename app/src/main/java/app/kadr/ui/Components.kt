@@ -599,7 +599,8 @@ fun SettingsDialog(
     userEmail: String? = null,
     onSyncNow: (() -> Unit)? = null,
     onOpenCloud: (() -> Unit)? = null,
-    onSignOut: (() -> Unit)? = null
+    onSignOut: (() -> Unit)? = null,
+    onCheckUpdate: (() -> Unit)? = null
 ) {
     val c = KadrThemeTokens.colors
     AlertDialog(
@@ -762,6 +763,26 @@ fun SettingsDialog(
                     onSelect = { v -> onUpdate { it.copy(volume = v) } },
                     tone = c.capture
                 )
+
+                if (onCheckUpdate != null) {
+                    val context = LocalContext.current
+                    var updateStatus by remember { mutableStateOf<String?>(null) }
+                    OutlinedButton(
+                        onClick = {
+                            updateStatus = context.getString(R.string.update_checking)
+                            onCheckUpdate()
+                        },
+                        border = BorderStroke(1.dp, c.quality.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth().height(44.dp).testTag("settings_update_button")
+                    ) {
+                        Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = c.quality, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.settings_update_btn), color = c.quality, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (updateStatus != null) {
+                        Text(updateStatus!!, color = c.textPrimary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
     )

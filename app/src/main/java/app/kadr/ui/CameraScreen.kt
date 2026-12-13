@@ -212,6 +212,7 @@ fun CameraScreen(
     val quietAlpha by animateFloatAsState(if (recording != null) 0.45f else 1f, label = "quiet")
 
     fun toast(@StringRes id: Int) = Toast.makeText(context, id, Toast.LENGTH_SHORT).show()
+    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     val kind = when {
         videoMode -> CaptureKind.VIDEO
@@ -895,7 +896,8 @@ fun CameraScreen(
                 { cloudVm.syncPreferences(currentUser?.displayName.orEmpty(), options, notifyUser = true) }
             } else null,
             onOpenCloud = onOpenCloud,
-            onSignOut = { signOut(credentialManager = credentialManager, scope = scope) }
+            onSignOut = { signOut(credentialManager = credentialManager, scope = scope) },
+            onCheckUpdate = { vm.checkDirectUpdate(context) { status -> toast(status) } }
         )
     }
 }

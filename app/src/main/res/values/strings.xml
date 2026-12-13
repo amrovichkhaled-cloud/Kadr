@@ -367,4 +367,9 @@
     <string name="cloud_apply_recipe">تطبيق في الاستوديو</string>
     <string name="cloud_sync_prefs">مزامنة الإعدادات مع السحابة</string>
     <string name="cloud_prefs_synced">تمت مزامنة الإعدادات بنجاح</string>
+    <string name="settings_update_btn">تحديث مباشر للتطبيق</string>
+    <string name="update_checking">جاري التحقق من التحديثات...</string>
+    <string name="update_latest">أنت تستخدم أحدث إصدار من Kadr بالفعل!</string>
+    <string name="update_downloading">جاري تنزيل التحديث وتجهيزه...</string>
+    <string name="update_ready">التحديث جاهز، جاري فتح برنامج التثبيت...</string>
 </resources>
