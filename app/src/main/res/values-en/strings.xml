@@ -255,6 +255,11 @@
     <string name="cd_kind_switch">Switch capture mode</string>
 
     <!-- v0.8 Comprehensive Upgrades -->
+    <string name="theme_title">App Appearance</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_day">Day</string>
+    <string name="theme_auto">Auto</string>
+
     <string name="lang_title">App Language</string>
     <string name="lang_ar">العربية</string>
     <string name="lang_en">English</string>
@@ -332,10 +337,15 @@
     <string name="ai_retry">Retry Analysis</string>
     <string name="ai_timeout_err">AI analysis timed out. Check connection and try again.</string>
     <string name="ai_empty_err">AI returned an empty response. Please try again.</string>
+    <string name="ai_app_check_err">App verification failed. Please check your connection or update the app and try again.</string>
+    <string name="ai_network_err">Could not reach the AI service. Please check your internet connection and try again.</string>
 
     <!-- v0.9: Cloud Sync & Google Sign-In -->
     <string name="auth_title">Welcome to Kadr</string>
     <string name="auth_subtitle">Sign in with Google to securely sync your Studio presets, AI Photo Coach critiques, and camera preferences.</string>
+    <string name="auth_feat_coach">Live smart guidance to frame angles and lighting before shooting</string>
+    <string name="auth_feat_ai">Instant AI photo feedback with easy tips to improve</string>
+    <string name="auth_feat_studio">Upscale studio &amp; cloud sync for your favorite recipes</string>
     <string name="auth_google_btn">Sign in with Google</string>
     <string name="auth_signing_in">Signing in…</string>
     <string name="auth_sign_out">Sign Out</string>

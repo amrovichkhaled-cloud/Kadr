@@ -18,6 +18,11 @@
           "enum": ["AR", "EN", "AUTO"],
           "description": "Preferred app interface language."
         },
+        "theme": {
+          "type": "string",
+          "enum": ["NIGHT", "DAY", "AUTO"],
+          "description": "Preferred Day or Night visual theme."
+        },
         "aspect": {
           "type": "string",
           "enum": ["RATIO_4_3", "RATIO_16_9", "RATIO_1_1"],

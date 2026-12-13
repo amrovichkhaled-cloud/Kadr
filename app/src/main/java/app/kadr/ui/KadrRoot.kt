@@ -8,15 +8,23 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -35,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -61,6 +70,7 @@ import app.kadr.cloud.CloudViewModel
 import app.kadr.cloud.KadrCloudRepository
 import app.kadr.cloud.authStateFlow
 import app.kadr.model.AppLang
+import app.kadr.model.AppTheme
 import app.kadr.model.AspectMode
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -120,13 +130,15 @@ fun KadrRoot(vm: KadrViewModel) {
                 val cloudPrefs = (prefsState as CloudUiState.Success).data
                 if (cloudPrefs != null) {
                     val cloudLang = runCatching { AppLang.valueOf(cloudPrefs.lang) }.getOrNull()
+                    val cloudTheme = runCatching { AppTheme.valueOf(cloudPrefs.theme) }.getOrNull()
                     val cloudAspect = runCatching { AspectMode.valueOf(cloudPrefs.aspect) }.getOrNull()
                     vm.updateOptions { current ->
                         current.copy(
                             aspect = cloudAspect ?: current.aspect,
                             enhance = cloudPrefs.enhance,
                             hdr = cloudPrefs.hdr,
-                            watermark = cloudPrefs.watermark
+                            watermark = cloudPrefs.watermark,
+                            theme = cloudTheme ?: current.theme
                         )
                     }
                     if (cloudLang != null) {
@@ -141,6 +153,7 @@ fun KadrRoot(vm: KadrViewModel) {
         LaunchedEffect(
             hydratedFromCloud,
             options.lang,
+            options.theme,
             options.aspect,
             options.enhance,
             options.hdr,
@@ -150,6 +163,7 @@ fun KadrRoot(vm: KadrViewModel) {
             val cloudPrefs = (prefsState as? CloudUiState.Success)?.data
             val matchesCloud = cloudPrefs != null &&
                 cloudPrefs.lang == options.lang.name &&
+                cloudPrefs.theme == options.theme.name &&
                 cloudPrefs.aspect == options.aspect.name &&
                 cloudPrefs.enhance == options.enhance &&
                 cloudPrefs.hdr == options.hdr &&
@@ -174,7 +188,26 @@ fun KadrRoot(vm: KadrViewModel) {
 
         if (granted) {
             val navController = rememberNavController()
-            NavHost(navController = navController, startDestination = RouteCamera) {
+            NavHost(
+                navController = navController,
+                startDestination = RouteCamera,
+                enterTransition = {
+                    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(320)) +
+                        fadeIn(tween(260))
+                },
+                exitTransition = {
+                    scaleOut(targetScale = 0.96f, animationSpec = tween(280)) +
+                        fadeOut(tween(220))
+                },
+                popEnterTransition = {
+                    scaleIn(initialScale = 0.96f, animationSpec = tween(280)) +
+                        fadeIn(tween(260))
+                },
+                popExitTransition = {
+                    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300)) +
+                        fadeOut(tween(220))
+                }
+            ) {
                 composable<RouteCamera> {
                     CameraScreen(
                         vm = vm,
@@ -246,34 +279,42 @@ fun KadrRoot(vm: KadrViewModel) {
 
 @Composable
 private fun PermissionScreen(onGrant: () -> Unit, onSettings: () -> Unit) {
+    val c = KadrThemeTokens.colors
     Box(
         Modifier
             .fillMaxSize()
-            .background(KadrBg)
-            .padding(28.dp),
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        c.bg,
+                        c.quality.copy(alpha = if (c.isDark) 0.08f else 0.06f),
+                        c.bg
+                    )
+                )
+            )
+            .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        GlassSurface {
+        KadrFeatureCard(
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+            accent = c.capture,
+            highlighted = true
+        ) {
             Column(
-                Modifier.padding(28.dp),
+                Modifier.fillMaxWidth().padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    Icons.Rounded.CameraAlt,
-                    contentDescription = null,
-                    tint = KadrCapture,
-                    modifier = Modifier.size(44.dp)
-                )
+                KadrEmblemMark(size = 64.dp, animated = true, onDarkSurface = c.isDark)
                 Text(
                     stringResource(R.string.perm_title),
-                    color = Color.White,
+                    color = c.textPrimary,
                     style = MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     stringResource(R.string.perm_body),
-                    color = KadrTextDim,
+                    color = c.textDim,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
@@ -281,16 +322,18 @@ private fun PermissionScreen(onGrant: () -> Unit, onSettings: () -> Unit) {
                 Button(
                     onClick = onGrant,
                     shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = KadrCapture, contentColor = Color.Black),
-                    modifier = Modifier.height(48.dp).testTag("permission_grant_button")
+                    colors = ButtonDefaults.buttonColors(containerColor = c.quality, contentColor = c.onAccent),
+                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("permission_grant_button")
                 ) {
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.perm_grant), fontWeight = FontWeight.Bold)
                 }
                 TextButton(
                     onClick = onSettings,
                     modifier = Modifier.height(48.dp).testTag("permission_settings_button")
                 ) {
-                    Text(stringResource(R.string.perm_settings), color = KadrTextDim)
+                    Text(stringResource(R.string.perm_settings), color = c.textDim)
                 }
             }
         }

@@ -127,8 +127,9 @@ fun GalleryScreen(
         }
     }
 
+    val c = KadrThemeTokens.colors
     Scaffold(
-        containerColor = KadrBg,
+        containerColor = c.bg,
         topBar = {
             Column(
                 Modifier
@@ -150,17 +151,25 @@ fun GalleryScreen(
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.gallery_back),
-                                tint = Color.White
+                                tint = c.textPrimary
                             )
                         }
-                        ToneTitle(stringResource(R.string.gallery_title), KadrQuality)
+                        ToneTitle(stringResource(R.string.gallery_title), c.quality)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "${filtered.size}",
-                            color = KadrTextDim,
-                            style = KadrMonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        )
+                        Box(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(c.surfaceHigh)
+                                .border(1.dp, c.hairline, CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                "${filtered.size}",
+                                color = c.quality,
+                                style = KadrMonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            )
+                        }
                         if (onOpenCloud != null) {
                             IconButton(
                                 onClick = onOpenCloud,
@@ -169,7 +178,7 @@ fun GalleryScreen(
                                 Icon(
                                     Icons.Rounded.CloudQueue,
                                     contentDescription = stringResource(R.string.tool_cloud),
-                                    tint = KadrQuality
+                                    tint = c.quality
                                 )
                             }
                         }
@@ -181,7 +190,7 @@ fun GalleryScreen(
                     selected = filter,
                     label = { stringResource(it.labelRes) },
                     onSelect = { filter = it },
-                    tone = KadrQuality,
+                    tone = c.quality,
                     modifier = Modifier.testTag("gallery_filter_tabs")
                 )
             }
@@ -190,46 +199,55 @@ fun GalleryScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 loading && items.isEmpty() -> {
-                    CircularProgressIndicator(color = KadrQuality, modifier = Modifier.align(Alignment.Center))
+                    CircularProgressIndicator(color = c.quality, modifier = Modifier.align(Alignment.Center))
                 }
                 filtered.isEmpty() -> {
-                    Column(
-                        Modifier
-                            .align(Alignment.Center)
-                            .padding(32.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(KadrSurface)
-                            .border(1.dp, KadrHairline, RoundedCornerShape(24.dp))
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    KadrFeatureCard(
+                        accent = c.quality,
+                        highlighted = true,
+                        modifier = Modifier.align(Alignment.Center).padding(28.dp)
                     ) {
-                        Icon(
-                            Icons.Rounded.PhotoLibrary,
-                            contentDescription = null,
-                            tint = KadrQuality,
-                            modifier = Modifier.size(42.dp)
-                        )
-                        Text(
-                            stringResource(R.string.gallery_empty_title),
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            stringResource(R.string.gallery_empty_body),
-                            color = KadrTextDim,
-                            style = MaterialTheme.typography.bodySmall,
-                            textAlign = TextAlign.Center
-                        )
+                        Column(
+                            Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(58.dp)
+                                    .clip(CircleShape)
+                                    .background(c.quality.copy(alpha = 0.15f))
+                                    .border(1.dp, c.quality.copy(alpha = 0.4f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.PhotoLibrary,
+                                    contentDescription = null,
+                                    tint = c.quality,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.gallery_empty_title),
+                                color = c.textPrimary,
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                stringResource(R.string.gallery_empty_body),
+                                color = c.textDim,
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
                 else -> {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 112.dp),
                         contentPadding = PaddingValues(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxSize().navigationBarsPadding()
                     ) {
                         items(filtered, key = { "${it.isVideo}_${it.id}" }) { item ->
@@ -248,6 +266,7 @@ fun GalleryScreen(
 @Composable
 private fun GalleryTile(item: GalleryItem, onClick: () -> Unit) {
     val context = LocalContext.current
+    val c = KadrThemeTokens.colors
     var videoThumb by remember(item.uri) { mutableStateOf<Bitmap?>(null) }
     if (item.isVideo) {
         LaunchedEffect(item.uri) {
@@ -260,9 +279,9 @@ private fun GalleryTile(item: GalleryItem, onClick: () -> Unit) {
     Box(
         Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(KadrSurface)
-            .border(1.dp, KadrHairline, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.surface)
+            .border(1.dp, c.hairline, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .testTag("gallery_item_${item.id}")
     ) {
@@ -275,13 +294,13 @@ private fun GalleryTile(item: GalleryItem, onClick: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
             } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Videocam, contentDescription = item.displayName, tint = KadrTextDim)
+                Icon(Icons.Rounded.Videocam, contentDescription = item.displayName, tint = c.textDim)
             }
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(6.dp)
-                    .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -320,6 +339,7 @@ fun MediaViewerScreen(
     cloudVm: CloudViewModel? = null
 ) {
     val context = LocalContext.current
+    val c = KadrThemeTokens.colors
     val items by vm.galleryItems.collectAsStateWithLifecycle()
     val aiState by vm.aiState.collectAsStateWithLifecycle()
     val options by vm.options.collectAsStateWithLifecycle()
@@ -366,12 +386,12 @@ fun MediaViewerScreen(
     }
 
     Scaffold(
-        containerColor = Color.Black,
+        containerColor = Color(0xFF04070D),
         topBar = {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.72f))
+                    .background(Color(0xFF04070D).copy(alpha = 0.78f))
                     .statusBarsPadding()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -411,10 +431,11 @@ fun MediaViewerScreen(
         },
         bottomBar = {
             GlassSurface(
-                Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(12.dp)
+                    .padding(12.dp),
+                alwaysDark = true
             ) {
                 Row(
                     Modifier
@@ -539,8 +560,8 @@ fun MediaViewerScreen(
     if (showExif) {
         ModalBottomSheet(
             onDismissRequest = { showExif = false },
-            containerColor = KadrSurface,
-            contentColor = Color.White,
+            containerColor = c.surface,
+            contentColor = c.textPrimary,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
@@ -550,7 +571,7 @@ fun MediaViewerScreen(
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ToneTitle(stringResource(R.string.gallery_exif), KadrCapture)
+                ToneTitle(stringResource(R.string.gallery_exif), c.capture)
                 val d = exif ?: ExifDetails()
                 ExifRow(R.string.exif_camera, d.cameraModel)
                 ExifRow(R.string.exif_dims, d.dimensions)
@@ -567,10 +588,10 @@ fun MediaViewerScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = KadrSurface,
+            containerColor = c.surface,
             shape = RoundedCornerShape(24.dp),
-            title = { Text(stringResource(R.string.gallery_delete_confirm), color = Color.White) },
-            text = { Text(stringResource(R.string.gallery_delete_msg), color = KadrTextDim) },
+            title = { Text(stringResource(R.string.gallery_delete_confirm), color = c.textPrimary) },
+            text = { Text(stringResource(R.string.gallery_delete_msg), color = c.textDim) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -581,12 +602,12 @@ fun MediaViewerScreen(
                     },
                     modifier = Modifier.testTag("confirm_delete_button")
                 ) {
-                    Text(stringResource(R.string.gallery_delete), color = KadrRec, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.gallery_delete), color = c.rec, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(R.string.gallery_cancel), color = Color.White)
+                    Text(stringResource(R.string.gallery_cancel), color = c.textPrimary)
                 }
             }
         )
@@ -645,20 +666,21 @@ private fun ViewerAction(
 
 @Composable
 private fun ExifRow(@StringRes labelRes: Int, value: String?) {
+    val c = KadrThemeTokens.colors
     Surface(
-        color = KadrSurfaceHigh,
+        color = c.surfaceHigh,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, KadrHairline)
+        border = BorderStroke(1.dp, c.hairline)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(labelRes), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(labelRes), color = c.textDim, style = MaterialTheme.typography.bodySmall)
             Text(
                 value ?: stringResource(R.string.exif_none),
-                color = Color.White,
+                color = c.textPrimary,
                 style = KadrMonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium)
             )
         }

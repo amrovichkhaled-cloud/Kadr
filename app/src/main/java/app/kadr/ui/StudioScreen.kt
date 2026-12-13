@@ -214,8 +214,9 @@ fun StudioScreen(
         probe?.let { p -> QualityLevel.entries.associateWith { ProEnhancer.plan(p, it, fmt) } }
     }
 
+    val c = KadrThemeTokens.colors
     Scaffold(
-        containerColor = KadrBg,
+        containerColor = c.bg,
         topBar = {
             Row(
                 Modifier
@@ -234,10 +235,10 @@ fun StudioScreen(
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.studio_close),
-                            tint = Color.White
+                            tint = c.textPrimary
                         )
                     }
-                    ToneTitle(stringResource(R.string.studio_title), KadrQuality)
+                    ToneTitle(stringResource(R.string.studio_title), c.quality)
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -250,7 +251,7 @@ fun StudioScreen(
                             Icon(
                                 Icons.Rounded.CloudQueue,
                                 contentDescription = stringResource(R.string.tool_cloud),
-                                tint = KadrQuality
+                                tint = c.quality
                             )
                         }
                     }
@@ -259,7 +260,8 @@ fun StudioScreen(
                             icon = Icons.Rounded.AutoAwesome,
                             label = stringResource(R.string.studio_ai_suggest),
                             active = true,
-                            tone = KadrQuality,
+                            tone = c.quality,
+                            alwaysDark = false,
                             onClick = {
                                 if (!busy) {
                                     showAiSheet = true
@@ -291,16 +293,16 @@ fun StudioScreen(
                             vm.clearStudioStatus()
                         },
                         enabled = !busy,
-                        border = BorderStroke(1.dp, KadrQuality.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, c.quality.copy(alpha = 0.5f)),
                         modifier = Modifier.testTag("studio_last_photo_button")
                     ) {
-                        Text(stringResource(R.string.studio_last), color = KadrQuality)
+                        Text(stringResource(R.string.studio_last), color = c.quality)
                     }
                 }
                 Button(
                     onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = KadrQuality, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.quality, contentColor = c.onAccent),
                     modifier = Modifier.testTag("studio_pick_button")
                 ) {
                     Text(stringResource(R.string.studio_upload), fontWeight = FontWeight.Bold)
@@ -308,38 +310,43 @@ fun StudioScreen(
             }
 
             if (uris.isEmpty()) {
-                Surface(
-                    color = KadrSurface,
-                    shape = RoundedCornerShape(22.dp),
-                    border = BorderStroke(1.dp, KadrHairline)
-                ) {
+                KadrFeatureCard(accent = c.quality, highlighted = true) {
                     Column(
                         Modifier.fillMaxWidth().padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            Icons.Rounded.AutoFixHigh,
-                            contentDescription = null,
-                            tint = KadrQuality,
-                            modifier = Modifier.size(40.dp)
-                        )
+                        Box(
+                            Modifier
+                                .size(58.dp)
+                                .clip(CircleShape)
+                                .background(c.quality.copy(alpha = 0.15f))
+                                .border(1.dp, c.quality.copy(alpha = 0.4f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.AutoFixHigh,
+                                contentDescription = null,
+                                tint = c.quality,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                         Text(
                             stringResource(R.string.studio_empty_title),
-                            color = Color.White,
+                            color = c.textPrimary,
                             style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             stringResource(R.string.studio_empty_sub),
-                            color = KadrTextDim,
+                            color = c.textDim,
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
             } else {
-                Text(stringResource(R.string.studio_selected, uris.size), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.studio_selected, uris.size), color = c.textDim, style = MaterialTheme.typography.bodySmall)
                 if (uris.size > 1) {
                     SwitchLine(R.string.studio_merge, merge) { merge = it }
                 }
@@ -350,7 +357,7 @@ fun StudioScreen(
             val a = after
             if (b != null && a != null) {
                 SplitBeforeAfterComparison(before = b, after = a)
-                Text(stringResource(R.string.studio_tap_compare), color = KadrTextDim, style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.studio_tap_compare), color = c.textDim, style = MaterialTheme.typography.labelSmall)
             }
 
             // ---- قوالب سريعة ----
@@ -360,16 +367,16 @@ fun StudioScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(stringResource(R.string.studio_preset_label), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.studio_preset_label), color = c.textPrimary, style = MaterialTheme.typography.titleMedium)
                     if (cloudVm != null) {
                         TextButton(
                             onClick = { showSaveRecipeDialog = true },
                             enabled = !busy,
                             modifier = Modifier.testTag("studio_save_recipe_button")
                         ) {
-                            Icon(Icons.Rounded.CloudUpload, contentDescription = null, tint = KadrQuality, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.CloudUpload, contentDescription = null, tint = c.quality, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.size(4.dp))
-                            Text(stringResource(R.string.cloud_save_recipe), color = KadrQuality, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.cloud_save_recipe), color = c.quality, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -381,7 +388,7 @@ fun StudioScreen(
                         PillChip(
                             text = stringResource(preset.labelRes),
                             selected = selectedPreset == preset,
-                            tone = KadrQuality,
+                            tone = c.quality,
                             onClick = {
                                 selectedPreset = preset
                                 fWb = preset.wb
@@ -398,85 +405,94 @@ fun StudioScreen(
             }
 
             // ---- مستويات الدقة + المساحة التقريبية ----
-            Text(stringResource(R.string.studio_levels), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.studio_levels), color = c.textPrimary, style = MaterialTheme.typography.titleMedium)
             QualityLevel.entries.forEach { lv ->
                 val plan = plans?.get(lv)
                 val sel = lv == level
-                Row(
-                    Modifier
+                KadrFeatureCard(
+                    accent = c.quality,
+                    highlighted = sel,
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (sel) KadrQuality.copy(alpha = 0.14f) else KadrSurface)
-                        .border(1.dp, if (sel) KadrQuality else KadrHairline, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .clickable(enabled = !busy) { level = lv }
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                        .testTag("studio_level_${lv.name.lowercase()}"),
-                    verticalAlignment = Alignment.CenterVertically
+                        .testTag("studio_level_${lv.name.lowercase()}")
                 ) {
-                    RadioButton(
-                        selected = sel,
-                        onClick = null,
-                        colors = RadioButtonDefaults.colors(selectedColor = KadrQuality, unselectedColor = KadrTextDim)
-                    )
-                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                        Text(stringResource(lv.labelRes), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = sel,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = c.quality, unselectedColor = c.textDim)
+                        )
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(stringResource(lv.labelRes), color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                            if (plan != null) {
+                                val dims = stringResource(R.string.studio_dims, plan.outW, plan.outH)
+                                Text(
+                                    if (plan.capped) "$dims · ${stringResource(R.string.studio_capped)}" else dims,
+                                    color = c.textDim,
+                                    style = KadrMonoStyle.copy(fontSize = 11.sp)
+                                )
+                            }
+                        }
                         if (plan != null) {
-                            val dims = stringResource(R.string.studio_dims, plan.outW, plan.outH)
                             Text(
-                                if (plan.capped) "$dims · ${stringResource(R.string.studio_capped)}" else dims,
-                                color = KadrTextDim,
-                                style = KadrMonoStyle.copy(fontSize = 11.sp)
+                                stringResource(R.string.studio_size, String.format(Locale.US, "%.1f", plan.bytes / 1048576.0)),
+                                color = if (sel) c.quality else c.textPrimary,
+                                style = KadrMonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             )
                         }
                     }
-                    if (plan != null) {
-                        Text(
-                            stringResource(R.string.studio_size, String.format(Locale.US, "%.1f", plan.bytes / 1048576.0)),
-                            color = if (sel) KadrQuality else Color.White,
-                            style = KadrMonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        )
-                    }
                 }
             }
-            Text(stringResource(R.string.studio_est_note), color = KadrTextDim, style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.studio_est_note), color = c.textDim, style = MaterialTheme.typography.labelSmall)
 
             // ---- الصيغة ----
-            Text(stringResource(R.string.studio_format), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.studio_format), color = c.textPrimary, style = MaterialTheme.typography.titleMedium)
             OptionChips(
                 items = OutFormat.entries,
                 selected = fmt,
                 label = { stringResource(it.labelRes) },
                 onSelect = { fmt = it },
-                tone = KadrQuality
+                tone = c.quality
             )
 
             // ---- التحسينات الفردية ----
-            Text(stringResource(R.string.studio_features), color = Color.White, style = MaterialTheme.typography.titleMedium)
-            SwitchLine(R.string.feat_wb, fWb) { fWb = it; selectedPreset = null }
-            SwitchLine(R.string.feat_defringe, fDefringe) { fDefringe = it; selectedPreset = null }
-            SwitchLine(R.string.feat_harmony, fHarmony) { fHarmony = it; selectedPreset = null }
-            SwitchLine(R.string.feat_clarity, fClarity) { fClarity = it; selectedPreset = null }
-            SwitchLine(R.string.feat_lift, fLift) { fLift = it; selectedPreset = null }
-            SwitchLine(R.string.feat_rolloff, fRolloff) { fRolloff = it; selectedPreset = null }
+            Text(stringResource(R.string.studio_features), color = c.textPrimary, style = MaterialTheme.typography.titleMedium)
+            KadrFeatureCard(accent = c.quality, highlighted = false) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SwitchLine(R.string.feat_wb, fWb) { fWb = it; selectedPreset = null }
+                    SwitchLine(R.string.feat_defringe, fDefringe) { fDefringe = it; selectedPreset = null }
+                    SwitchLine(R.string.feat_harmony, fHarmony) { fHarmony = it; selectedPreset = null }
+                    SwitchLine(R.string.feat_clarity, fClarity) { fClarity = it; selectedPreset = null }
+                    SwitchLine(R.string.feat_lift, fLift) { fLift = it; selectedPreset = null }
+                    SwitchLine(R.string.feat_rolloff, fRolloff) { fRolloff = it; selectedPreset = null }
+                }
+            }
 
             // ---- التنفيذ ----
             if (busy) {
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth().clip(CircleShape),
-                    color = KadrQuality,
-                    trackColor = KadrQuality.copy(alpha = 0.2f)
+                    color = c.quality,
+                    trackColor = c.quality.copy(alpha = 0.2f)
                 )
                 Text(
                     stringResource(R.string.studio_working, (progress * 100).toInt()),
-                    color = KadrTextDim,
+                    color = c.textDim,
                     style = KadrMonoStyle.copy(fontSize = 13.sp)
                 )
             }
             status?.let { st ->
                 Text(
                     stringResource(st),
-                    color = if (st == R.string.studio_done) KadrGood else KadrRec,
+                    color = if (st == R.string.studio_done) c.good else c.rec,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -489,8 +505,9 @@ fun StudioScreen(
                     }
                 },
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("studio_start_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = KadrQuality, contentColor = Color.Black)
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp).testTag("studio_start_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = c.quality, contentColor = c.onAccent)
             ) {
                 Text(stringResource(R.string.studio_start), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
@@ -500,20 +517,20 @@ fun StudioScreen(
     if (showSaveRecipeDialog && cloudVm != null) {
         AlertDialog(
             onDismissRequest = { showSaveRecipeDialog = false },
-            containerColor = KadrSurface,
+            containerColor = c.surface,
             shape = RoundedCornerShape(24.dp),
-            title = { ToneTitle(stringResource(R.string.cloud_save_recipe), KadrQuality) },
+            title = { ToneTitle(stringResource(R.string.cloud_save_recipe), c.quality) },
             text = {
                 OutlinedTextField(
                     value = recipeName,
                     onValueChange = { recipeName = it.take(60) },
                     singleLine = true,
-                    placeholder = { Text(stringResource(R.string.cloud_recipe_name_hint), color = KadrTextDim) },
+                    placeholder = { Text(stringResource(R.string.cloud_recipe_name_hint), color = c.textDim) },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = KadrQuality,
-                        unfocusedBorderColor = KadrHairline
+                        focusedTextColor = c.textPrimary,
+                        unfocusedTextColor = c.textPrimary,
+                        focusedBorderColor = c.quality,
+                        unfocusedBorderColor = c.hairline
                     ),
                     modifier = Modifier.fillMaxWidth().testTag("studio_recipe_name_input")
                 )
@@ -529,7 +546,7 @@ fun StudioScreen(
                         }
                     },
                     enabled = recipeName.trim().isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = KadrQuality, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.quality, contentColor = c.onAccent),
                     modifier = Modifier.testTag("studio_recipe_confirm_button")
                 ) {
                     Text(stringResource(R.string.cloud_recipe_save_btn), fontWeight = FontWeight.Bold)
@@ -537,7 +554,7 @@ fun StudioScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSaveRecipeDialog = false }) {
-                    Text(stringResource(R.string.gallery_cancel), color = Color.White)
+                    Text(stringResource(R.string.gallery_cancel), color = c.textPrimary)
                 }
             }
         )
@@ -568,6 +585,7 @@ fun StudioScreen(
 
 @Composable
 private fun SplitBeforeAfterComparison(before: Bitmap, after: Bitmap) {
+    val c = KadrThemeTokens.colors
     var split by remember { mutableFloatStateOf(0.5f) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -579,9 +597,9 @@ private fun SplitBeforeAfterComparison(before: Bitmap, after: Bitmap) {
             Modifier
                 .fillMaxWidth()
                 .height(290.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black)
-                .border(1.dp, KadrHairline, RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF05080F))
+                .border(1.dp, c.hairline, RoundedCornerShape(22.dp))
                 .pointerInput(Unit) {
                     detectTransformGestures { _, panDelta, zoomDelta, _ ->
                         val nextZoom = (zoom * zoomDelta).coerceIn(1f, 4f)
@@ -663,7 +681,7 @@ private fun SplitBeforeAfterComparison(before: Bitmap, after: Bitmap) {
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
-                    .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             )
             Text(
@@ -674,7 +692,7 @@ private fun SplitBeforeAfterComparison(before: Bitmap, after: Bitmap) {
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp)
-                    .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }
@@ -683,12 +701,13 @@ private fun SplitBeforeAfterComparison(before: Bitmap, after: Bitmap) {
 
 @Composable
 private fun SwitchLine(@StringRes label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = KadrThemeTokens.colors
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(stringResource(label), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.bodyMedium)
-        KadrSwitch(checked = checked, onChange = onChange, tone = KadrQuality)
+        Text(stringResource(label), Modifier.weight(1f), color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
+        KadrSwitch(checked = checked, onChange = onChange, tone = c.quality)
     }
 }

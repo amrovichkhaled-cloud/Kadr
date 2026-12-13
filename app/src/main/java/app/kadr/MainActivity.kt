@@ -9,7 +9,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -17,6 +19,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kadr.ai.configureAppCheck
 import app.kadr.model.AppLang
+import app.kadr.model.AppTheme
 import app.kadr.ui.KadrRoot
 import app.kadr.ui.KadrTheme
 
@@ -37,8 +40,24 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
-            KadrTheme {
-                val options by vm.options.collectAsStateWithLifecycle()
+            val options by vm.options.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val isDark = when (options.theme) {
+                AppTheme.NIGHT -> true
+                AppTheme.DAY -> false
+                AppTheme.AUTO -> systemDark
+            }
+
+            SideEffect {
+                val barStyle = if (isDark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+
+            KadrTheme(darkTheme = isDark) {
                 val sysLocale = LocalConfiguration.current.locales[0]
                 val dir = when (options.lang) {
                     AppLang.AR -> LayoutDirection.Rtl

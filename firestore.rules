@@ -37,6 +37,7 @@ service cloud.firestore {
       return data.userId is string && data.userId == request.auth.uid &&
              data.displayName is string && data.displayName.size() <= 80 &&
              data.lang in ['AR', 'EN', 'AUTO'] &&
+             (!('theme' in data) || data.theme in ['NIGHT', 'DAY', 'AUTO']) &&
              data.aspect in ['RATIO_4_3', 'RATIO_16_9', 'RATIO_1_1'] &&
              data.enhance is bool &&
              data.hdr is bool &&
@@ -78,7 +79,7 @@ service cloud.firestore {
       allow create: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().keys().hasAll(['userId', 'displayName', 'lang', 'aspect', 'enhance', 'hdr', 'watermark', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'lang', 'aspect', 'enhance', 'hdr', 'watermark', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'lang', 'theme', 'aspect', 'enhance', 'hdr', 'watermark', 'createdAt', 'updatedAt']) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        isValidUserPreferences(incoming());
@@ -89,7 +90,7 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lang', 'aspect', 'enhance', 'hdr', 'watermark', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lang', 'theme', 'aspect', 'enhance', 'hdr', 'watermark', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
 

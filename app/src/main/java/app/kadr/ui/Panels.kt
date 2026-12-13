@@ -63,21 +63,22 @@ fun GhostPanel(
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = KadrThemeTokens.colors
     GlassSurface(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToneTitle(stringResource(R.string.ghost_title), KadrGuide)
+            ToneTitle(stringResource(R.string.ghost_title), c.guide)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillChip(stringResource(R.string.ghost_pick), false, onPick, tone = KadrGuide)
-                if (hasLast) PillChip(stringResource(R.string.ghost_last), false, onUseLast, tone = KadrGuide)
-                if (hasGhost) PillChip(stringResource(R.string.ghost_clear), false, onClear, tone = KadrGuide)
+                PillChip(stringResource(R.string.ghost_pick), false, onPick, tone = c.guide)
+                if (hasLast) PillChip(stringResource(R.string.ghost_last), false, onUseLast, tone = c.guide)
+                if (hasGhost) PillChip(stringResource(R.string.ghost_clear), false, onClear, tone = c.guide)
             }
             if (hasGhost) {
-                Text(stringResource(R.string.ghost_opacity), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.ghost_opacity), color = c.textDim, style = MaterialTheme.typography.bodySmall)
                 KadrSlider(
                     value = alpha.coerceIn(0.1f, 0.8f),
                     onChange = onAlpha,
                     range = 0.1f..0.8f,
-                    tone = KadrGuide
+                    tone = c.guide
                 )
             }
         }
@@ -100,21 +101,23 @@ fun MoreToolsPanel(
     modifier: Modifier = Modifier,
     onOpenCloud: (() -> Unit)? = null
 ) {
+    val c = KadrThemeTokens.colors
     GlassSurface(modifier) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            ToneTitle(stringResource(R.string.tools_sheet_title), KadrCapture)
+            ToneTitle(stringResource(R.string.tools_sheet_title), c.capture)
 
             // الجودة والمعالجة
-            Text(stringResource(R.string.tools_cat_quality), color = KadrQuality, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.tools_cat_quality), color = c.quality, style = MaterialTheme.typography.labelLarge)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ToolButton(
                     icon = Icons.Rounded.HdrOn,
                     label = stringResource(R.string.tool_hdr),
                     active = options.hdr,
-                    tone = KadrQuality,
+                    tone = c.quality,
+                    alwaysDark = false,
                     onClick = onToggleHdr,
                     modifier = Modifier.testTag("more_hdr")
                 )
@@ -122,7 +125,8 @@ fun MoreToolsPanel(
                     icon = Icons.Rounded.BurstMode,
                     label = stringResource(R.string.tool_best),
                     active = options.bestShot,
-                    tone = KadrCapture,
+                    tone = c.capture,
+                    alwaysDark = false,
                     onClick = onToggleBestShot,
                     modifier = Modifier.testTag("more_best")
                 )
@@ -130,7 +134,8 @@ fun MoreToolsPanel(
                     icon = Icons.Rounded.HighQuality,
                     label = stringResource(R.string.tool_studio),
                     active = false,
-                    tone = KadrQuality,
+                    tone = c.quality,
+                    alwaysDark = false,
                     onClick = onOpenStudio,
                     modifier = Modifier.testTag("more_studio")
                 )
@@ -139,7 +144,8 @@ fun MoreToolsPanel(
                         icon = Icons.Rounded.CloudQueue,
                         label = stringResource(R.string.tool_cloud),
                         active = false,
-                        tone = KadrQuality,
+                        tone = c.quality,
+                        alwaysDark = false,
                         onClick = onOpenCloud,
                         modifier = Modifier.testTag("more_cloud")
                     )
@@ -147,14 +153,15 @@ fun MoreToolsPanel(
             }
 
             // المساعدات
-            Text(stringResource(R.string.tools_cat_assist), color = KadrGuide, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.tools_cat_assist), color = c.guide, style = MaterialTheme.typography.labelLarge)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ToolButton(
                     icon = Icons.Rounded.FilterVintage,
                     label = stringResource(R.string.tool_macro),
                     active = options.macro,
                     dim = isFront,
-                    tone = KadrCapture,
+                    tone = c.capture,
+                    alwaysDark = false,
                     onClick = onToggleMacro,
                     modifier = Modifier.testTag("more_macro")
                 )
@@ -162,7 +169,8 @@ fun MoreToolsPanel(
                     icon = Icons.Rounded.Layers,
                     label = stringResource(R.string.tool_ghost),
                     active = hasGhost,
-                    tone = KadrGuide,
+                    tone = c.guide,
+                    alwaysDark = false,
                     onClick = onOpenGhost,
                     modifier = Modifier.testTag("more_ghost")
                 )
@@ -171,7 +179,8 @@ fun MoreToolsPanel(
                         icon = Icons.Rounded.Description,
                         label = stringResource(R.string.tool_scan),
                         active = options.scan,
-                        tone = KadrCapture,
+                        tone = c.capture,
+                        alwaysDark = false,
                         onClick = onToggleScan,
                         modifier = Modifier.testTag("more_scan")
                     )
@@ -179,13 +188,13 @@ fun MoreToolsPanel(
             }
 
             // نسبة العرض
-            Text(stringResource(R.string.cd_aspect), color = KadrTextDim, style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.cd_aspect), color = c.textDim, style = MaterialTheme.typography.labelMedium)
             OptionChips(
                 items = AspectMode.entries,
                 selected = options.aspect,
                 label = { it.label },
                 onSelect = onSelectAspect,
-                tone = KadrCapture
+                tone = c.capture
             )
         }
     }
@@ -193,6 +202,7 @@ fun MoreToolsPanel(
 
 @Composable
 fun PrinciplePanel(selected: Set<Principle>, onToggle: (Principle) -> Unit, modifier: Modifier = Modifier) {
+    val c = KadrThemeTokens.colors
     val manualCount = selected.count { it != Principle.AUTO && it != Principle.OFF }
     var showGuide by remember { mutableStateOf(false) }
 
@@ -202,12 +212,12 @@ fun PrinciplePanel(selected: Set<Principle>, onToggle: (Principle) -> Unit, modi
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                ToneTitle(stringResource(R.string.principle_title), KadrGuide)
+                ToneTitle(stringResource(R.string.principle_title), c.guide)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (manualCount > 0) {
                         Text(
                             stringResource(R.string.principle_count, manualCount, Principle.MAX_COMBO),
-                            color = KadrGuide,
+                            color = c.guide,
                             style = KadrMonoStyle
                         )
                     }
@@ -215,18 +225,18 @@ fun PrinciplePanel(selected: Set<Principle>, onToggle: (Principle) -> Unit, modi
                         Modifier
                             .pressable(onClick = { showGuide = true })
                             .clip(RoundedCornerShape(16.dp))
-                            .background(KadrGuide.copy(alpha = 0.14f))
-                            .border(1.dp, KadrGuide.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                            .background(c.guide.copy(alpha = 0.14f))
+                            .border(1.dp, c.guide.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, tint = KadrGuide, modifier = Modifier.size(14.dp))
-                        Text(stringResource(R.string.principle_guide_btn), color = KadrGuide, style = MaterialTheme.typography.labelMedium)
+                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, tint = c.guide, modifier = Modifier.size(14.dp))
+                        Text(stringResource(R.string.principle_guide_btn), color = c.guide, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
-            Text(stringResource(R.string.principle_hint), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.principle_hint), color = c.textDim, style = MaterialTheme.typography.bodySmall)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile(Principle.AUTO, Principle.AUTO in selected, onToggle, Modifier.weight(1f))
@@ -255,6 +265,7 @@ fun PrinciplePanel(selected: Set<Principle>, onToggle: (Principle) -> Unit, modi
 
 @Composable
 private fun PrincipleGuideDialog(onDismiss: () -> Unit) {
+    val c = KadrThemeTokens.colors
     val entries = listOf(
         Principle.THIRDS to R.string.guide_thirds_desc,
         Principle.SYMMETRY to R.string.guide_symmetry_desc,
@@ -266,14 +277,14 @@ private fun PrincipleGuideDialog(onDismiss: () -> Unit) {
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = KadrSurface,
+        containerColor = c.surface,
         shape = RoundedCornerShape(28.dp),
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_done), color = KadrGuide)
+                Text(stringResource(R.string.settings_done), color = c.guide)
             }
         },
-        title = { ToneTitle(stringResource(R.string.principle_guide_title), KadrGuide) },
+        title = { ToneTitle(stringResource(R.string.principle_guide_title), c.guide) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 entries.forEach { (p, descRes) ->
@@ -281,19 +292,20 @@ private fun PrincipleGuideDialog(onDismiss: () -> Unit) {
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(KadrSurfaceHigh)
+                            .background(c.surfaceHigh)
+                            .border(1.dp, c.hairline, RoundedCornerShape(16.dp))
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PrincipleGlyph(p, KadrGuide, size = 28.dp)
+                        PrincipleGlyph(p, c.guide, size = 28.dp)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 stringResource(if (p == Principle.EYE) R.string.principle_sec_angle else p.labelRes),
-                                color = Color.White,
+                                color = c.textPrimary,
                                 style = MaterialTheme.typography.titleSmall
                             )
-                            Text(stringResource(descRes), color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(descRes), color = c.textDim, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -304,12 +316,13 @@ private fun PrincipleGuideDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun SectionLabel(res: Int) =
-    Text(stringResource(res), color = KadrTextDim, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+    Text(stringResource(res), color = KadrThemeTokens.colors.textDim, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
 
 @Composable
 private fun Tile(p: Principle, on: Boolean, onToggle: (Principle) -> Unit, modifier: Modifier = Modifier) {
-    val ring by animateColorAsState(if (on) KadrGuide else KadrHairline, label = "tileRing")
-    val fill by animateColorAsState(if (on) KadrGuide.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f), label = "tileFill")
+    val c = KadrThemeTokens.colors
+    val ring by animateColorAsState(if (on) c.guide else c.hairline, label = "tileRing")
+    val fill by animateColorAsState(if (on) c.guide.copy(alpha = 0.16f) else c.surfaceHigh, label = "tileFill")
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
@@ -320,11 +333,11 @@ private fun Tile(p: Principle, on: Boolean, onToggle: (Principle) -> Unit, modif
             .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        PrincipleGlyph(p, if (on) KadrGuide else Color.White)
+        PrincipleGlyph(p, if (on) c.guide else c.textPrimary)
         Spacer(Modifier.height(5.dp))
         Text(
             stringResource(p.labelRes),
-            color = if (on) KadrGuide else Color.White,
+            color = if (on) c.guide else c.textPrimary,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
             maxLines = 2

@@ -63,12 +63,13 @@ fun AiCoachSheet(
     onSaveCritique: ((AiCritique) -> Unit)? = null,
     critiqueSaved: Boolean = false
 ) {
+    val c = KadrThemeTokens.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = KadrSurface,
-        contentColor = Color.White,
+        containerColor = c.surface,
+        contentColor = c.textPrimary,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
@@ -79,7 +80,10 @@ fun AiCoachSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ToneTitle(stringResource(R.string.ai_title), KadrQuality)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KadrEmblemMark(size = 30.dp, animated = true, onDarkSurface = c.isDark)
+                ToneTitle(stringResource(R.string.ai_title), c.quality)
+            }
 
             when (state) {
                 AiCritiqueState.Idle -> Unit
@@ -91,10 +95,10 @@ fun AiCoachSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        CircularProgressIndicator(color = KadrQuality, strokeWidth = 3.dp)
+                        CircularProgressIndicator(color = c.quality, strokeWidth = 3.dp)
                         Text(
                             stringResource(R.string.ai_analyzing),
-                            color = KadrTextDim,
+                            color = c.textDim,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -108,8 +112,8 @@ fun AiCoachSheet(
                     ) {
                         LinearProgressIndicator(
                             modifier = Modifier.fillMaxWidth().clip(CircleShape),
-                            color = KadrQuality,
-                            trackColor = KadrQuality.copy(alpha = 0.2f)
+                            color = c.quality,
+                            trackColor = c.quality.copy(alpha = 0.2f)
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -118,12 +122,12 @@ fun AiCoachSheet(
                             Icon(
                                 Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
-                                tint = KadrQuality,
+                                tint = c.quality,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 stringResource(R.string.ai_analyzing),
-                                color = KadrTextDim,
+                                color = c.textDim,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -139,18 +143,18 @@ fun AiCoachSheet(
                 }
                 is AiCritiqueState.Error -> {
                     Surface(
-                        color = KadrRec.copy(alpha = 0.12f),
+                        color = c.rec.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, KadrRec.copy(alpha = 0.35f))
+                        border = BorderStroke(1.dp, c.rec.copy(alpha = 0.35f))
                     ) {
                         Column(
                             Modifier.fillMaxWidth().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(state.message, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                            Text(state.message, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
                             Button(
                                 onClick = onRetry,
-                                colors = ButtonDefaults.buttonColors(containerColor = KadrRec, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = c.rec, contentColor = Color.White),
                                 modifier = Modifier.testTag("ai_retry_button")
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -174,16 +178,17 @@ private fun AiCritiqueBody(
     onSaveCritique: ((AiCritique) -> Unit)?,
     critiqueSaved: Boolean
 ) {
+    val c = KadrThemeTokens.colors
     val scoreColor = when {
-        critique.overallScore >= 8 -> KadrGood
-        critique.overallScore >= 5 -> KadrGuide
-        else -> KadrRec
+        critique.overallScore >= 8 -> c.good
+        critique.overallScore >= 5 -> c.guide
+        else -> c.rec
     }
 
-    Surface(
-        color = KadrSurfaceHigh,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, scoreColor.copy(alpha = 0.4f))
+    KadrFeatureCard(
+        accent = scoreColor,
+        highlighted = true,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
@@ -203,18 +208,18 @@ private fun AiCritiqueBody(
                 )
             }
             if (critique.headline.isNotBlank()) {
-                Text(critique.headline, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(critique.headline, color = c.textPrimary, style = MaterialTheme.typography.titleMedium)
             }
         }
     }
 
     if (critique.strengths.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.ai_strengths), color = KadrGood, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ai_strengths), color = c.good, style = MaterialTheme.typography.labelLarge)
             critique.strengths.forEach { item ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = KadrGood, modifier = Modifier.size(18.dp).padding(top = 2.dp))
-                    Text(item, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = c.good, modifier = Modifier.size(18.dp).padding(top = 2.dp))
+                    Text(item, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -222,11 +227,11 @@ private fun AiCritiqueBody(
 
     if (critique.improvements.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.ai_improvements), color = KadrGuide, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ai_improvements), color = c.guide, style = MaterialTheme.typography.labelLarge)
             critique.improvements.forEach { item ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = KadrGuide, modifier = Modifier.size(18.dp).padding(top = 2.dp))
-                    Text(item, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = c.guide, modifier = Modifier.size(18.dp).padding(top = 2.dp))
+                    Text(item, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -234,17 +239,17 @@ private fun AiCritiqueBody(
 
     if (critique.suggestedPrinciples.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.ai_next_principles), color = KadrTextDim, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ai_next_principles), color = c.textDim, style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 critique.suggestedPrinciples.forEach { p ->
                     Box(
                         Modifier
                             .clip(CircleShape)
-                            .background(KadrGuide.copy(alpha = 0.14f))
-                            .border(1.dp, KadrGuide.copy(alpha = 0.4f), CircleShape)
+                            .background(c.guide.copy(alpha = 0.14f))
+                            .border(1.dp, c.guide.copy(alpha = 0.4f), CircleShape)
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(p, color = KadrGuide, style = MaterialTheme.typography.labelMedium)
+                        Text(p, color = c.guide, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -252,18 +257,18 @@ private fun AiCritiqueBody(
     }
 
     Surface(
-        color = KadrQuality.copy(alpha = 0.10f),
+        color = c.quality.copy(alpha = 0.10f),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, KadrQuality.copy(alpha = 0.32f))
+        border = BorderStroke(1.dp, c.quality.copy(alpha = 0.32f))
     ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.ai_studio_tip), color = KadrQuality, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ai_studio_tip), color = c.quality, style = MaterialTheme.typography.labelLarge)
             if (critique.studioHint.isNotBlank()) {
-                Text(critique.studioHint, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                Text(critique.studioHint, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
             }
             Button(
                 onClick = { onApplyRecipe(critique.recipe) },
-                colors = ButtonDefaults.buttonColors(containerColor = KadrQuality, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = c.quality, contentColor = c.onAccent),
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("ai_apply_studio_button")
             ) {
                 Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -274,19 +279,19 @@ private fun AiCritiqueBody(
                 OutlinedButton(
                     onClick = { onSaveCritique(critique) },
                     enabled = !critiqueSaved,
-                    border = BorderStroke(1.dp, (if (critiqueSaved) KadrGood else KadrCapture).copy(alpha = 0.55f)),
+                    border = BorderStroke(1.dp, (if (critiqueSaved) c.good else c.capture).copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth().height(48.dp).testTag("ai_save_cloud_button")
                 ) {
                     Icon(
                         if (critiqueSaved) Icons.Rounded.CheckCircle else Icons.Rounded.CloudUpload,
                         contentDescription = null,
-                        tint = if (critiqueSaved) KadrGood else KadrCapture,
+                        tint = if (critiqueSaved) c.good else c.capture,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
                         stringResource(if (critiqueSaved) R.string.cloud_critique_saved else R.string.cloud_save_critique),
-                        color = if (critiqueSaved) KadrGood else KadrCapture,
+                        color = if (critiqueSaved) c.good else c.capture,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

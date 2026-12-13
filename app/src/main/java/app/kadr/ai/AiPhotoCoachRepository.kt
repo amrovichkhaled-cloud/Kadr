@@ -137,9 +137,9 @@ class AiPhotoCoachRepository {
 
         try {
             val langInstruction = if (isEnglish) {
-                "Respond in clear, natural English."
+                "Respond in clear, friendly everyday English that any phone photographer can easily apply."
             } else {
-                "Respond in clear, natural Arabic (العربية الواضحة) suitable for a photography app."
+                "اكتب التحليل بلغة عربية بسيطة وسلسة ومفهومة لأي مستخدم عادي بدون تعقيد أو مصطلحات تقنية صعبة."
             }
             val prompt = content {
                 image(bmp)

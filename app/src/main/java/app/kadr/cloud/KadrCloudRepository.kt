@@ -66,6 +66,7 @@ class KadrCloudRepository(
                     mapOf(
                         "displayName" to safeName,
                         "lang" to options.lang.name,
+                        "theme" to options.theme.name,
                         "aspect" to options.aspect.name,
                         "enhance" to options.enhance,
                         "hdr" to options.hdr,
@@ -79,6 +80,7 @@ class KadrCloudRepository(
                         "userId" to uid,
                         "displayName" to safeName,
                         "lang" to options.lang.name,
+                        "theme" to options.theme.name,
                         "aspect" to options.aspect.name,
                         "enhance" to options.enhance,
                         "hdr" to options.hdr,

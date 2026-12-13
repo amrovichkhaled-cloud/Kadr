@@ -31,8 +31,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -44,7 +47,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kadr.R
 import app.kadr.model.AppLang
+import app.kadr.model.AppTheme
 import app.kadr.model.CameraOptions
 import app.kadr.model.ShootMode
 import app.kadr.model.VolumeAction
@@ -103,9 +106,18 @@ fun PillChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tone: Color = Color.White
+    tone: Color = KadrThemeTokens.colors.quality,
+    alwaysDark: Boolean = false
 ) {
-    val bg by animateColorAsState(if (selected) tone else Color.White.copy(alpha = 0.10f), label = "chipBg")
+    val c = KadrThemeTokens.colors
+    val unselectedBg = if (alwaysDark) Color.White.copy(alpha = 0.10f) else c.surfaceHigh
+    val bg by animateColorAsState(if (selected) tone else unselectedBg, label = "chipBg")
+    val fg = when {
+        selected && alwaysDark -> Color.Black
+        selected -> c.onAccent
+        alwaysDark -> Color.White
+        else -> c.textPrimary
+    }
     Box(
         modifier
             .pressable(role = Role.Tab, onClick = onClick)
@@ -116,7 +128,7 @@ fun PillChip(
     ) {
         Text(
             text,
-            color = if (selected) Color.Black else Color.White,
+            color = fg,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1
@@ -139,8 +151,8 @@ fun ModeBar(selected: ShootMode, onSelect: (ShootMode) -> Unit, modifier: Modifi
                     .width(with(density) { w.toDp() })
                     .height(38.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White.copy(alpha = 0.20f))
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                    .background(KadrQuality.copy(alpha = 0.22f))
+                    .border(1.dp, KadrQuality.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -158,7 +170,7 @@ fun ModeBar(selected: ShootMode, onSelect: (ShootMode) -> Unit, modifier: Modifi
                 ) {
                     Text(
                         stringResource(m.labelRes),
-                        color = if (on) Color.White else KadrTextDim,
+                        color = if (on) KadrQuality else Color.White.copy(alpha = 0.82f),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
@@ -205,7 +217,7 @@ fun ZoomBar(
                 "${z.toInt()}x"
             }
             val bg by animateColorAsState(
-                if (isSel) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                if (isSel) KadrQuality.copy(alpha = 0.22f) else Color.Transparent,
                 label = "zoomBg"
             )
             Box(
@@ -220,7 +232,7 @@ fun ZoomBar(
             ) {
                 Text(
                     label,
-                    color = if (isSel) KadrCapture else Color.White.copy(alpha = 0.85f),
+                    color = if (isSel) KadrQuality else Color.White.copy(alpha = 0.85f),
                     style = KadrMonoStyle.copy(fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium)
                 )
             }
@@ -232,7 +244,7 @@ fun ZoomBar(
 fun DelayChips(selectedMs: Long, onSelect: (Long) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.glass(RoundedCornerShape(26.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         AUTO_DELAYS.forEach { ms ->
-            PillChip(stringResource(R.string.s_seconds, formatSeconds(ms)), ms == selectedMs, { onSelect(ms) }, tone = KadrCapture)
+            PillChip(stringResource(R.string.s_seconds, formatSeconds(ms)), ms == selectedMs, { onSelect(ms) }, tone = KadrCapture, alwaysDark = true)
         }
     }
 }
@@ -245,10 +257,20 @@ fun ToolButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tone: Color = KadrCapture,
-    dim: Boolean = false
+    dim: Boolean = false,
+    alwaysDark: Boolean = true
 ) {
-    val ring by animateColorAsState(if (active) tone else KadrHairline, label = "toolRing")
-    val fill by animateColorAsState(if (active) tone.copy(alpha = 0.18f) else KadrGlass, label = "toolFill")
+    val c = KadrThemeTokens.colors
+    val ring by animateColorAsState(
+        if (active) tone else if (alwaysDark) KadrHairline else c.hairline,
+        label = "toolRing"
+    )
+    val fill by animateColorAsState(
+        if (active) tone.copy(alpha = 0.18f) else if (alwaysDark) KadrGlass else c.surfaceHigh,
+        label = "toolFill"
+    )
+    val idleIcon = if (alwaysDark) Color.White else c.textPrimary
+    val idleText = if (alwaysDark) KadrTextDim else c.textDim
     Column(
         modifier
             .alpha(if (dim) 0.45f else 1f)
@@ -261,12 +283,12 @@ fun ToolButton(
             Modifier.size(46.dp).clip(CircleShape).background(fill).border(1.dp, ring, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = if (active) tone else Color.White, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = null, tint = if (active) tone else idleIcon, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(4.dp))
         Text(
             label,
-            color = if (active) tone else KadrTextDim,
+            color = if (active) tone else idleText,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -285,7 +307,7 @@ fun GlassCircleButton(
     content: @Composable () -> Unit
 ) {
     val ring by animateColorAsState(if (highlighted) tone.copy(alpha = 0.9f) else KadrHairline, label = "gRing")
-    val fill by animateColorAsState(if (highlighted) tone.copy(alpha = 0.16f) else KadrGlass, label = "gFill")
+    val fill by animateColorAsState(if (highlighted) tone.copy(alpha = 0.18f) else KadrGlass, label = "gFill")
     Box(
         modifier
             .size(size.dp)
@@ -307,15 +329,18 @@ fun GlassPill(
     modifier: Modifier = Modifier,
     tone: Color = KadrCapture,
     dim: Boolean = false,
-    monoLabel: Boolean = false
+    monoLabel: Boolean = false,
+    alwaysDark: Boolean = true
 ) {
-    val tint = if (active) tone else Color.White
+    val c = KadrThemeTokens.colors
+    val tint = if (active) tone else if (alwaysDark) Color.White else c.textPrimary
+    val mod = if (alwaysDark) Modifier.glass(CircleShape) else Modifier.adaptiveGlass(CircleShape)
     Row(
         modifier
             .alpha(if (dim) 0.5f else 1f)
             .height(42.dp)
             .pressable(onClick = onClick)
-            .glass(CircleShape)
+            .then(mod)
             .padding(horizontal = 12.dp)
             .semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
@@ -427,7 +452,7 @@ private fun ShutterButton(
         when {
             videoMode -> KadrRec
             ready -> KadrGood
-            else -> Color.White
+            else -> KadrQuality
         },
         label = "shutterRing"
     )
@@ -504,8 +529,8 @@ private fun LastPhotoThumb(
             .graphicsLayer { val sc = scale(); scaleX = sc; scaleY = sc }
             .pressable(onClick = onClick)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.10f))
-            .border(1.5.dp, Color.White.copy(alpha = 0.65f), shape)
+            .background(Color.White.copy(alpha = 0.12f))
+            .border(1.5.dp, KadrQuality.copy(alpha = 0.75f), shape)
             .semantics { contentDescription = description }
     ) {
         bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
@@ -519,27 +544,45 @@ fun <T> OptionChips(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    tone: Color = Color.White
+    tone: Color = KadrThemeTokens.colors.quality,
+    alwaysDark: Boolean = false
 ) {
-    Row(
+    val containerMod = if (alwaysDark) {
+        modifier.glass(RoundedCornerShape(26.dp))
+    } else {
+        val c = KadrThemeTokens.colors
         modifier
-            .glass(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(26.dp))
+            .background(c.surface)
+            .border(1.dp, c.hairline, RoundedCornerShape(26.dp))
+    }
+    Row(
+        containerMod
             .horizontalScroll(rememberScrollState())
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        items.forEach { item -> PillChip(label(item), item == selected, { onSelect(item) }, tone = tone) }
+        items.forEach { item ->
+            PillChip(
+                text = label(item),
+                selected = item == selected,
+                onClick = { onSelect(item) },
+                tone = tone,
+                alwaysDark = alwaysDark
+            )
+        }
     }
 }
 
 @Composable
-private fun SwitchRow(@androidx.annotation.StringRes label: Int, checked: Boolean, tone: Color = KadrCapture, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(@androidx.annotation.StringRes label: Int, checked: Boolean, tone: Color, onChange: (Boolean) -> Unit) {
+    val c = KadrThemeTokens.colors
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(stringResource(label), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(label), Modifier.weight(1f), color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
         KadrSwitch(checked = checked, onChange = onChange, tone = tone)
     }
 }
@@ -550,6 +593,7 @@ fun SettingsDialog(
     supportsStab: Boolean,
     onUpdate: ((CameraOptions) -> CameraOptions) -> Unit,
     onSelectLang: (AppLang) -> Unit,
+    onSelectTheme: (AppTheme) -> Unit,
     onDismiss: () -> Unit,
     userName: String? = null,
     userEmail: String? = null,
@@ -557,36 +601,29 @@ fun SettingsDialog(
     onOpenCloud: (() -> Unit)? = null,
     onSignOut: (() -> Unit)? = null
 ) {
+    val c = KadrThemeTokens.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = KadrSurface,
+        containerColor = c.surface,
         shape = RoundedCornerShape(28.dp),
         confirmButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("settings_done_button")) {
-                Text(stringResource(R.string.settings_done), color = KadrCapture, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.settings_done), color = c.quality, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
         },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_kadr_emblem),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .border(1.dp, KadrQuality.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
-                )
-                ToneTitle(stringResource(R.string.settings_title), KadrCapture)
+                KadrEmblemMark(size = 34.dp, animated = true, onDarkSurface = c.isDark)
+                ToneTitle(stringResource(R.string.settings_title), c.quality)
             }
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (!userEmail.isNullOrBlank() || !userName.isNullOrBlank()) {
                     Surface(
-                        color = KadrSurfaceHigh,
+                        color = c.surfaceHigh,
                         shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, KadrHairline)
+                        border = BorderStroke(1.dp, c.hairline)
                     ) {
                         Column(
                             Modifier.fillMaxWidth().padding(12.dp),
@@ -594,12 +631,12 @@ fun SettingsDialog(
                         ) {
                             Text(
                                 stringResource(R.string.auth_account_title),
-                                color = KadrQuality,
+                                color = c.quality,
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Text(
                                 stringResource(R.string.auth_signed_in_as, userEmail ?: userName ?: ""),
-                                color = Color.White,
+                                color = c.textPrimary,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -611,72 +648,119 @@ fun SettingsDialog(
                                 if (onSyncNow != null) {
                                     OutlinedButton(
                                         onClick = onSyncNow,
-                                        border = BorderStroke(1.dp, KadrQuality.copy(alpha = 0.5f)),
+                                        border = BorderStroke(1.dp, c.quality.copy(alpha = 0.5f)),
                                         modifier = Modifier.weight(1f).height(44.dp).testTag("settings_sync_button")
                                     ) {
-                                        Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = KadrQuality, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = c.quality, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text(stringResource(R.string.tool_cloud), color = KadrQuality, maxLines = 1)
+                                        Text(stringResource(R.string.tool_cloud), color = c.quality, maxLines = 1)
                                     }
                                 }
                                 if (onOpenCloud != null) {
                                     OutlinedButton(
                                         onClick = { onDismiss(); onOpenCloud() },
-                                        border = BorderStroke(1.dp, KadrCapture.copy(alpha = 0.5f)),
+                                        border = BorderStroke(1.dp, c.capture.copy(alpha = 0.5f)),
                                         modifier = Modifier.weight(1f).height(44.dp).testTag("settings_cloud_journal_button")
                                     ) {
-                                        Icon(Icons.Rounded.CloudQueue, contentDescription = null, tint = KadrCapture, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Rounded.CloudQueue, contentDescription = null, tint = c.capture, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text(stringResource(R.string.cloud_tab_recipes), color = KadrCapture, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.cloud_tab_recipes), color = c.capture, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
                             if (onSignOut != null) {
                                 OutlinedButton(
                                     onClick = { onDismiss(); onSignOut() },
-                                    border = BorderStroke(1.dp, KadrRec.copy(alpha = 0.5f)),
+                                    border = BorderStroke(1.dp, c.rec.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth().height(44.dp).testTag("settings_sign_out_button")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = KadrRec, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = c.rec, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.auth_sign_out), color = KadrRec, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.auth_sign_out), color = c.rec, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
                     }
                 }
 
-                Text(stringResource(R.string.lang_title), color = KadrTextDim, style = MaterialTheme.typography.labelMedium)
+                // المظهر (نهاري / ليلي / تلقائي)
+                Text(stringResource(R.string.theme_title), color = c.textDim, style = MaterialTheme.typography.labelMedium)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(c.surfaceHigh)
+                        .border(1.dp, c.hairline, RoundedCornerShape(18.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AppTheme.entries.forEach { t ->
+                        val selected = o.theme == t
+                        val icon = when (t) {
+                            AppTheme.NIGHT -> Icons.Rounded.DarkMode
+                            AppTheme.DAY -> Icons.Rounded.LightMode
+                            AppTheme.AUTO -> Icons.Rounded.AutoMode
+                        }
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) c.quality else Color.Transparent)
+                                .pressable { onSelectTheme(t) }
+                                .testTag("theme_${t.name.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                icon,
+                                contentDescription = null,
+                                tint = if (selected) c.onAccent else c.textDim,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                stringResource(t.labelRes),
+                                color = if (selected) c.onAccent else c.textPrimary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Text(stringResource(R.string.lang_title), color = c.textDim, style = MaterialTheme.typography.labelMedium)
                 OptionChips(
                     items = AppLang.entries,
                     selected = o.lang,
                     label = { stringResource(it.labelRes) },
                     onSelect = onSelectLang,
-                    tone = KadrCapture
+                    tone = c.quality
                 )
 
-                SwitchRow(R.string.settings_haptic, o.haptic) { v -> onUpdate { it.copy(haptic = v) } }
-                SwitchRow(R.string.settings_dir_haptic, o.dirHaptic) { v -> onUpdate { it.copy(dirHaptic = v) } }
+                SwitchRow(R.string.settings_haptic, o.haptic, c.capture) { v -> onUpdate { it.copy(haptic = v) } }
+                SwitchRow(R.string.settings_dir_haptic, o.dirHaptic, c.capture) { v -> onUpdate { it.copy(dirHaptic = v) } }
                 if (supportsStab) {
-                    SwitchRow(R.string.video_stab, o.videoStabilization, KadrRec) { v -> onUpdate { it.copy(videoStabilization = v) } }
+                    SwitchRow(R.string.video_stab, o.videoStabilization, c.rec) { v -> onUpdate { it.copy(videoStabilization = v) } }
                 }
-                SwitchRow(R.string.settings_watermark, o.watermark) { v -> onUpdate { it.copy(watermark = v) } }
+                SwitchRow(R.string.settings_watermark, o.watermark, c.capture) { v -> onUpdate { it.copy(watermark = v) } }
                 if (o.watermark) {
                     OptionChips(
                         items = WatermarkStyle.entries,
                         selected = o.wmStyle,
                         label = { stringResource(it.labelRes) },
                         onSelect = { st -> onUpdate { it.copy(wmStyle = st) } },
-                        tone = KadrCapture
+                        tone = c.capture
                     )
                 }
-                Text(stringResource(R.string.settings_volume), color = KadrTextDim, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.settings_volume), color = c.textDim, style = MaterialTheme.typography.labelMedium)
                 OptionChips(
                     items = VolumeAction.entries,
                     selected = o.volume,
                     label = { stringResource(it.labelRes) },
                     onSelect = { v -> onUpdate { it.copy(volume = v) } },
-                    tone = KadrCapture
+                    tone = c.capture
                 )
             }
         }

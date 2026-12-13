@@ -36,20 +36,21 @@ fun ProPanel(
     onOptions: ((CameraOptions) -> CameraOptions) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = KadrThemeTokens.colors
     GlassSurface(modifier) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            ToneTitle(stringResource(R.string.pro_title), KadrPro)
+            ToneTitle(stringResource(R.string.pro_title), c.pro)
 
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(stringResource(R.string.pro_smart), color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                KadrSwitch(checked = pro.smartAuto, onChange = { v -> onChange { it.copy(smartAuto = v) } }, tone = KadrPro)
+                Text(stringResource(R.string.pro_smart), color = c.textPrimary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                KadrSwitch(checked = pro.smartAuto, onChange = { v -> onChange { it.copy(smartAuto = v) } }, tone = c.pro)
             }
 
             // التعريض
@@ -69,14 +70,14 @@ fun ProPanel(
             }
 
             // توازن الأبيض
-            Text(stringResource(R.string.pro_wb), color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.pro_wb), color = c.textPrimary, style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 WbMode.entries.filter { it == WbMode.AUTO || it.awb in caps.awbModes }.forEach { m ->
                     PillChip(
                         stringResource(m.labelRes),
                         pro.wb == m && !pro.kelvinManual,
                         { onChange { it.copy(wb = m, kelvinManual = false) } },
-                        tone = KadrPro
+                        tone = c.pro
                     )
                 }
             }
@@ -101,7 +102,7 @@ fun ProPanel(
             }
 
             // أدوات العرض فوق المعاينة
-            Text(stringResource(R.string.pro_display), color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.pro_display), color = c.textPrimary, style = MaterialTheme.typography.labelLarge)
             ProSwitchRow(R.string.pro_histogram, options.histogram) { v -> onOptions { it.copy(histogram = v) } }
             ProSwitchRow(R.string.pro_zebra, options.zebra) { v -> onOptions { it.copy(zebra = v) } }
             ProSwitchRow(R.string.pro_golden, options.golden) { v -> onOptions { it.copy(golden = v) } }
@@ -111,25 +112,27 @@ fun ProPanel(
 
 @Composable
 private fun ProSwitchRow(labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = KadrThemeTokens.colors
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(stringResource(labelRes), color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        KadrSwitch(checked = checked, onChange = onChange, tone = KadrPro)
+        Text(stringResource(labelRes), color = c.textPrimary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        KadrSwitch(checked = checked, onChange = onChange, tone = c.pro)
     }
 }
 
 @Composable
 private fun SectionHeader(title: String, autoSelected: Boolean, onAuto: () -> Unit) {
+    val c = KadrThemeTokens.colors
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(title, color = Color.White, style = MaterialTheme.typography.labelLarge)
-        PillChip(stringResource(R.string.pro_auto), autoSelected, onAuto, tone = KadrPro)
+        Text(title, color = c.textPrimary, style = MaterialTheme.typography.labelLarge)
+        PillChip(stringResource(R.string.pro_auto), autoSelected, onAuto, tone = c.pro)
     }
 }
 
@@ -141,16 +144,17 @@ private fun LabeledSlider(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit
 ) {
+    val c = KadrThemeTokens.colors
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
-            Text(valueLabel, color = KadrPro, style = KadrMonoStyle.copy(fontSize = 12.sp))
+            Text(title, color = c.textDim, style = MaterialTheme.typography.bodySmall)
+            Text(valueLabel, color = c.pro, style = KadrMonoStyle.copy(fontSize = 12.sp))
         }
         KadrSlider(
             value = value.coerceIn(range.start, range.endInclusive),
             onChange = onChange,
             range = range,
-            tone = KadrPro
+            tone = c.pro
         )
     }
 }

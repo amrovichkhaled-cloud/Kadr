@@ -91,8 +91,9 @@ fun CloudScreen(
         }
     }
 
+    val c = KadrThemeTokens.colors
     Scaffold(
-        containerColor = KadrBg,
+        containerColor = c.bg,
         topBar = {
             Column(
                 Modifier
@@ -117,17 +118,18 @@ fun CloudScreen(
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.gallery_back),
-                                tint = Color.White
+                                tint = c.textPrimary
                             )
                         }
-                        ToneTitle(stringResource(R.string.cloud_title), KadrQuality)
+                        ToneTitle(stringResource(R.string.cloud_title), c.quality)
                     }
 
                     GlassPill(
                         icon = Icons.Rounded.CloudDone,
                         label = stringResource(R.string.tool_cloud),
                         active = true,
-                        tone = KadrQuality,
+                        tone = c.quality,
+                        alwaysDark = false,
                         onClick = {
                             val name = FirebaseAuth.getInstance().currentUser?.displayName.orEmpty()
                             cloudVm.syncPreferences(name, options, notifyUser = true)
@@ -146,7 +148,7 @@ fun CloudScreen(
                         }
                     },
                     onSelect = { tab = it },
-                    tone = KadrQuality,
+                    tone = c.quality,
                     modifier = Modifier.testTag("cloud_tabs")
                 )
             }
@@ -160,9 +162,9 @@ fun CloudScreen(
         ) {
             lastError?.let { err ->
                 Surface(
-                    color = KadrRec.copy(alpha = 0.14f),
+                    color = c.rec.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, KadrRec.copy(alpha = 0.4f)),
+                    border = BorderStroke(1.dp, c.rec.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -172,9 +174,9 @@ fun CloudScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(err, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(err, color = c.textPrimary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = cloudVm::clearError) {
-                            Text(stringResource(R.string.settings_done), color = KadrRec)
+                            Text(stringResource(R.string.settings_done), color = c.rec)
                         }
                     }
                 }
@@ -202,9 +204,10 @@ private fun CritiquesList(
     onApply: (StudioRecipeSuggestion) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val c = KadrThemeTokens.colors
     when (state) {
         CloudUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = KadrQuality)
+            CircularProgressIndicator(color = c.quality)
         }
         is CloudUiState.Error -> CloudErrorCard(state.message)
         is CloudUiState.Success -> {
@@ -238,9 +241,10 @@ private fun RecipesList(
     onApply: (StudioRecipeSuggestion) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val c = KadrThemeTokens.colors
     when (state) {
         CloudUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = KadrQuality)
+            CircularProgressIndicator(color = c.quality)
         }
         is CloudUiState.Error -> CloudErrorCard(state.message)
         is CloudUiState.Success -> {
@@ -275,15 +279,15 @@ private fun SavedCritiqueCard(
     onApply: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val c = KadrThemeTokens.colors
     val scoreColor = when {
-        item.overallScore >= 8 -> KadrGood
-        item.overallScore >= 5 -> KadrGuide
-        else -> KadrRec
+        item.overallScore >= 8 -> c.good
+        item.overallScore >= 5 -> c.guide
+        else -> c.rec
     }
-    Surface(
-        color = KadrSurface,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, KadrHairline),
+    KadrFeatureCard(
+        accent = scoreColor,
+        highlighted = false,
         modifier = Modifier.fillMaxWidth().testTag("cloud_critique_${item.id}")
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -312,7 +316,7 @@ private fun SavedCritiqueCard(
                     }
                     Text(
                         item.photoTitle,
-                        color = KadrTextDim,
+                        color = c.textDim,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -325,16 +329,16 @@ private fun SavedCritiqueCard(
                     Icon(
                         Icons.Rounded.DeleteOutline,
                         contentDescription = stringResource(R.string.gallery_delete),
-                        tint = KadrRec
+                        tint = c.rec
                     )
                 }
             }
 
             if (item.headline.isNotBlank()) {
-                Text(item.headline, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(item.headline, color = c.textPrimary, style = MaterialTheme.typography.titleMedium)
             }
             if (item.studioHint.isNotBlank()) {
-                Text(item.studioHint, color = KadrTextDim, style = MaterialTheme.typography.bodySmall)
+                Text(item.studioHint, color = c.textDim, style = MaterialTheme.typography.bodySmall)
             }
             if (item.suggestedPrinciples.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -342,10 +346,10 @@ private fun SavedCritiqueCard(
                         Box(
                             Modifier
                                 .clip(CircleShape)
-                                .background(KadrGuide.copy(alpha = 0.14f))
+                                .background(c.guide.copy(alpha = 0.14f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Text(p, color = KadrGuide, style = MaterialTheme.typography.labelSmall)
+                            Text(p, color = c.guide, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -353,7 +357,7 @@ private fun SavedCritiqueCard(
 
             Button(
                 onClick = onApply,
-                colors = ButtonDefaults.buttonColors(containerColor = KadrQuality, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = c.quality, contentColor = c.onAccent),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
@@ -372,6 +376,7 @@ private fun SavedRecipeCard(
     onApply: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val c = KadrThemeTokens.colors
     val activeLabels = buildList {
         if (item.wb) add(stringResource(R.string.feat_wb))
         if (item.defringe) add(stringResource(R.string.feat_defringe))
@@ -381,10 +386,9 @@ private fun SavedRecipeCard(
         if (item.rolloff) add(stringResource(R.string.feat_rolloff))
     }
 
-    Surface(
-        color = KadrSurface,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, KadrHairline),
+    KadrFeatureCard(
+        accent = c.quality,
+        highlighted = false,
         modifier = Modifier.fillMaxWidth().testTag("cloud_recipe_${item.id}")
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -393,7 +397,7 @@ private fun SavedRecipeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                ToneTitle(item.name, KadrQuality, Modifier.weight(1f))
+                ToneTitle(item.name, c.quality, Modifier.weight(1f))
                 IconButton(
                     onClick = onDelete,
                     modifier = Modifier.size(48.dp).testTag("cloud_delete_recipe_${item.id}")
@@ -401,7 +405,7 @@ private fun SavedRecipeCard(
                     Icon(
                         Icons.Rounded.DeleteOutline,
                         contentDescription = stringResource(R.string.gallery_delete),
-                        tint = KadrRec
+                        tint = c.rec
                     )
                 }
             }
@@ -412,10 +416,10 @@ private fun SavedRecipeCard(
                         Box(
                             Modifier
                                 .clip(CircleShape)
-                                .background(KadrQuality.copy(alpha = 0.14f))
+                                .background(c.quality.copy(alpha = 0.14f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Text(label, color = KadrQuality, style = MaterialTheme.typography.labelSmall)
+                            Text(label, color = c.quality, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -423,7 +427,7 @@ private fun SavedRecipeCard(
 
             Button(
                 onClick = onApply,
-                colors = ButtonDefaults.buttonColors(containerColor = KadrQuality, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = c.quality, contentColor = c.onAccent),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
@@ -440,21 +444,27 @@ private fun CloudEmptyCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     message: String
 ) {
+    val c = KadrThemeTokens.colors
     Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
-        Surface(
-            color = KadrSurface,
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, KadrHairline)
-        ) {
+        KadrFeatureCard(accent = c.quality, highlighted = true) {
             Column(
                 Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(icon, contentDescription = null, tint = KadrQuality, modifier = Modifier.size(40.dp))
+                Box(
+                    Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(c.quality.copy(alpha = 0.15f))
+                        .border(1.dp, c.quality.copy(alpha = 0.4f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = c.quality, modifier = Modifier.size(28.dp))
+                }
                 Text(
                     message,
-                    color = KadrTextDim,
+                    color = c.textDim,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
@@ -465,21 +475,22 @@ private fun CloudEmptyCard(
 
 @Composable
 private fun CloudErrorCard(message: String) {
+    val c = KadrThemeTokens.colors
     Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
         Surface(
-            color = KadrRec.copy(alpha = 0.12f),
+            color = c.rec.copy(alpha = 0.12f),
             shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, KadrRec.copy(alpha = 0.35f))
+            border = BorderStroke(1.dp, c.rec.copy(alpha = 0.35f))
         ) {
             Column(
                 Modifier.padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Rounded.CloudQueue, contentDescription = null, tint = KadrRec, modifier = Modifier.size(36.dp))
+                Icon(Icons.Rounded.CloudQueue, contentDescription = null, tint = c.rec, modifier = Modifier.size(36.dp))
                 Text(
                     message,
-                    color = Color.White,
+                    color = c.textPrimary,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )

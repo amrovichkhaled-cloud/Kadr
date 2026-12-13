@@ -11,6 +11,12 @@ enum class AppLang(@StringRes val labelRes: Int, val tag: String?) {
     AUTO(R.string.lang_auto, null)
 }
 
+enum class AppTheme(@StringRes val labelRes: Int) {
+    NIGHT(R.string.theme_night),
+    DAY(R.string.theme_day),
+    AUTO(R.string.theme_auto)
+}
+
 enum class AspectMode(val label: String, val ratio: Float) {
     RATIO_4_3("4:3", 3f / 4f),
     RATIO_16_9("16:9", 9f / 16f),
@@ -130,6 +136,7 @@ data class CameraOptions(
     val golden: Boolean = false,
     val aspect: AspectMode = AspectMode.RATIO_4_3,
     val lang: AppLang = AppLang.AR,
+    val theme: AppTheme = AppTheme.NIGHT,
     val videoFps60: Boolean = false,
     val videoStabilization: Boolean = true
 )

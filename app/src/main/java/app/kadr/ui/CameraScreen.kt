@@ -19,11 +19,16 @@ import androidx.camera.video.Recorder
 import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -438,7 +443,7 @@ fun CameraScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xFF04070D))
             .onSizeChanged { rootSize = it }
     ) {
         // المعاينة بإطار ديناميكي
@@ -643,51 +648,59 @@ fun CameraScreen(
             ) { Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) }
         }
 
-        // ---- الألواح فوق الدوك ----
-        val panelModifier = Modifier
-            .align(Alignment.BottomCenter)
-            .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, bottom = with(dm) { dockPx.toDp() } + 8.dp)
-            .heightIn(max = 390.dp)
-            .pointerInput(Unit) { detectTapGestures { } }
+        // ---- الألواح فوق الدوك بحركة دخول وخروج ناعمة ----
+        var lastPanel by remember { mutableStateOf(Panel.PRINCIPLE) }
+        LaunchedEffect(panel) { if (panel != Panel.NONE) lastPanel = panel }
 
-        when (panel) {
-            Panel.PRO -> ProPanel(
-                pro = options.pro, caps = caps, onChange = vm::updatePro,
-                options = options, onOptions = vm::updateOptions, modifier = panelModifier
-            )
-            Panel.GHOST -> GhostPanel(
-                hasGhost = ghostUri != null, hasLast = lastPhoto != null,
-                alpha = ghostAlpha, onAlpha = vm::setGhostAlpha,
-                onPick = { pickGhost.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                onUseLast = { vm.setGhost(lastPhoto) },
-                onClear = { vm.setGhost(null) },
-                modifier = panelModifier
-            )
-            Panel.PRINCIPLE -> PrinciplePanel(
-                selected = options.principles,
-                onToggle = vm::togglePrinciple,
-                modifier = panelModifier
-            )
-            Panel.TOOLS -> MoreToolsPanel(
-                options = options,
-                mode = mode,
-                isFront = isFront,
-                hasGhost = ghostUri != null,
-                onToggleHdr = { vm.updateOptions { it.copy(hdr = !it.hdr) } },
-                onToggleBestShot = { vm.updateOptions { it.copy(bestShot = !it.bestShot) } },
-                onToggleMacro = {
-                    if (isFront) toast(R.string.macro_front)
-                    else vm.updateOptions { it.copy(macro = !it.macro) }
-                },
-                onToggleScan = { vm.updateOptions { it.copy(scan = !it.scan) } },
-                onOpenGhost = { panel = Panel.GHOST },
-                onOpenStudio = { panel = Panel.NONE; onOpenStudio() },
-                onSelectAspect = { a -> vm.updateOptions { it.copy(aspect = a) } },
-                modifier = panelModifier,
-                onOpenCloud = if (onOpenCloud != null) { { panel = Panel.NONE; onOpenCloud() } } else null
-            )
-            Panel.NONE -> Unit
+        AnimatedVisibility(
+            visible = panel != Panel.NONE,
+            enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.84f, stiffness = 420f)) { it / 4 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(150)) { it / 5 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = with(dm) { dockPx.toDp() } + 8.dp)
+                .heightIn(max = 400.dp)
+                .pointerInput(Unit) { detectTapGestures { } }
+        ) {
+            when (lastPanel) {
+                Panel.PRO -> ProPanel(
+                    pro = options.pro, caps = caps, onChange = vm::updatePro,
+                    options = options, onOptions = vm::updateOptions, modifier = Modifier.fillMaxWidth()
+                )
+                Panel.GHOST -> GhostPanel(
+                    hasGhost = ghostUri != null, hasLast = lastPhoto != null,
+                    alpha = ghostAlpha, onAlpha = vm::setGhostAlpha,
+                    onPick = { pickGhost.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onUseLast = { vm.setGhost(lastPhoto) },
+                    onClear = { vm.setGhost(null) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Panel.PRINCIPLE -> PrinciplePanel(
+                    selected = options.principles,
+                    onToggle = vm::togglePrinciple,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Panel.TOOLS -> MoreToolsPanel(
+                    options = options,
+                    mode = mode,
+                    isFront = isFront,
+                    hasGhost = ghostUri != null,
+                    onToggleHdr = { vm.updateOptions { it.copy(hdr = !it.hdr) } },
+                    onToggleBestShot = { vm.updateOptions { it.copy(bestShot = !it.bestShot) } },
+                    onToggleMacro = {
+                        if (isFront) toast(R.string.macro_front)
+                        else vm.updateOptions { it.copy(macro = !it.macro) }
+                    },
+                    onToggleScan = { vm.updateOptions { it.copy(scan = !it.scan) } },
+                    onOpenGhost = { panel = Panel.GHOST },
+                    onOpenStudio = { panel = Panel.NONE; onOpenStudio() },
+                    onSelectAspect = { a -> vm.updateOptions { it.copy(aspect = a) } },
+                    modifier = Modifier.fillMaxWidth(),
+                    onOpenCloud = if (onOpenCloud != null) { { panel = Panel.NONE; onOpenCloud() } } else null
+                )
+                Panel.NONE -> Unit
+            }
         }
 
         // الصورة الطائرة نحو المعرض
@@ -741,7 +754,8 @@ fun CameraScreen(
                     items = ScanFilter.entries, selected = options.scanFilter,
                     label = { stringResource(it.labelRes) },
                     onSelect = { f -> vm.updateOptions { it.copy(scanFilter = f) } },
-                    tone = KadrCapture
+                    tone = KadrCapture,
+                    alwaysDark = true
                 )
             }
             if (videoMode && recording == null) {
@@ -750,14 +764,16 @@ fun CameraScreen(
                         items = listOf(false, true), selected = isFront,
                         label = { front -> stringResource(if (front) R.string.video_front else R.string.video_back) },
                         onSelect = { front -> if (front != isFront) vm.flipCamera() },
-                        tone = KadrRec
+                        tone = KadrRec,
+                        alwaysDark = true
                     )
                     if (caps.supports60Fps) {
                         OptionChips(
                             items = listOf(false, true), selected = options.videoFps60,
                             label = { f60 -> stringResource(if (f60) R.string.video_fps_60 else R.string.video_fps_30) },
                             onSelect = { f60 -> vm.updateOptions { it.copy(videoFps60 = f60) } },
-                            tone = KadrRec
+                            tone = KadrRec,
+                            alwaysDark = true
                         )
                     }
                 }
@@ -765,7 +781,8 @@ fun CameraScreen(
                     items = VideoQuality.entries, selected = videoQuality,
                     label = { it.label },
                     onSelect = { q -> videoQuality = q },
-                    tone = KadrRec
+                    tone = KadrRec,
+                    alwaysDark = true
                 )
             }
 
@@ -870,6 +887,7 @@ fun CameraScreen(
             supportsStab = caps.supportsStabilization,
             onUpdate = vm::updateOptions,
             onSelectLang = { lang -> vm.setLanguage(lang) },
+            onSelectTheme = { theme -> vm.setTheme(theme) },
             onDismiss = { showSettings = false },
             userName = currentUser?.displayName,
             userEmail = currentUser?.email,

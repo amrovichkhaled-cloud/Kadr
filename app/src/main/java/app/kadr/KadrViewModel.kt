@@ -24,6 +24,7 @@ import app.kadr.imaging.ProEnhancer
 import app.kadr.imaging.QualityLevel
 import app.kadr.model.AiCritiqueState
 import app.kadr.model.AppLang
+import app.kadr.model.AppTheme
 import app.kadr.model.AspectMode
 import app.kadr.model.CameraOptions
 import app.kadr.model.CoachState
@@ -203,6 +204,10 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         applyAppLocale(lang)
     }
 
+    fun setTheme(theme: AppTheme) {
+        updateOptions { it.copy(theme = theme) }
+    }
+
     private fun applyAppLocale(lang: AppLang) {
         val locales = when (lang) {
             AppLang.AR -> LocaleListCompat.forLanguageTags("ar")
@@ -232,6 +237,7 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .putBoolean(K_GOLDEN, n.golden)
             .putString(K_ASPECT, n.aspect.name)
             .putString(K_LANG, n.lang.name)
+            .putString(K_THEME, n.theme.name)
             .putBoolean(K_FPS60, n.videoFps60)
             .putBoolean(K_STAB, n.videoStabilization)
             .apply()
@@ -358,10 +364,13 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 Log.e("KadrViewModel", "AI analysis failed", e)
-                val msg = if (e.message == "EMPTY_RESPONSE") {
-                    getApplication<Application>().getString(R.string.ai_empty_err)
-                } else {
-                    e.localizedMessage ?: getApplication<Application>().getString(R.string.ai_empty_err)
+                val appCtx = getApplication<Application>()
+                val rawLower = e.message.orEmpty().lowercase()
+                val msg = when {
+                    e.message == "EMPTY_RESPONSE" -> appCtx.getString(R.string.ai_empty_err)
+                    "app check" in rawLower || "attestation" in rawLower -> appCtx.getString(R.string.ai_app_check_err)
+                    "unable to resolve" in rawLower || "network" in rawLower || "connect" in rawLower -> appCtx.getString(R.string.ai_network_err)
+                    else -> e.localizedMessage ?: appCtx.getString(R.string.ai_empty_err)
                 }
                 _aiState.value = AiCritiqueState.Error(msg)
             }
@@ -427,6 +436,8 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
             .getOrDefault(AspectMode.RATIO_4_3),
         lang = runCatching { AppLang.valueOf(prefs.getString(K_LANG, "") ?: "") }
             .getOrDefault(AppLang.AR),
+        theme = runCatching { AppTheme.valueOf(prefs.getString(K_THEME, "") ?: "") }
+            .getOrDefault(AppTheme.NIGHT),
         videoFps60 = prefs.getBoolean(K_FPS60, false),
         videoStabilization = prefs.getBoolean(K_STAB, true),
         flash = FlashMode.AUTO
@@ -447,6 +458,7 @@ class KadrViewModel(app: Application) : AndroidViewModel(app) {
         const val K_GOLDEN = "golden"
         const val K_ASPECT = "aspect"
         const val K_LANG = "lang"
+        const val K_THEME = "app_theme"
         const val K_FPS60 = "video_fps_60"
         const val K_STAB = "video_stab"
     }

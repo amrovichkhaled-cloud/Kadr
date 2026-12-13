@@ -70,6 +70,7 @@ test("Owner can create, read, and partially update UserPreferences; invalid payl
       userId: ALICE_UID,
       displayName: "Alice",
       lang: "AR",
+      theme: "NIGHT",
       aspect: "RATIO_4_3",
       enhance: true,
       hdr: false,
@@ -84,6 +85,7 @@ test("Owner can create, read, and partially update UserPreferences; invalid payl
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
       lang: "EN",
+      theme: "DAY",
       hdr: true,
       updatedAt: new Date(Date.now() - 1000),
     })
@@ -109,6 +111,14 @@ test("Owner can create, read, and partially update UserPreferences; invalid payl
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       lang: "FR",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Invalid theme enum must fail
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      theme: "NEON",
       updatedAt: new Date(Date.now() - 500),
     })
   );

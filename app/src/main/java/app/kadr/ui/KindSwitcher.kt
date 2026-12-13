@@ -136,6 +136,7 @@ fun KindSwitcher(
 /** القائمة: الخيارين التانيين المختلفين عن الوضع الحالي. */
 @Composable
 private fun KindMenu(options: List<CaptureKind>, onPick: (CaptureKind) -> Unit) {
+    val c = KadrThemeTokens.colors
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 500f)) }
     val dy = with(LocalDensity.current) { 14.dp.toPx() }
@@ -151,8 +152,8 @@ private fun KindMenu(options: List<CaptureKind>, onPick: (CaptureKind) -> Unit) 
                 transformOrigin = TransformOrigin(0.5f, 1f)
             }
             .clip(shape)
-            .background(KadrSurface)
-            .border(1.dp, KadrHairline, shape)
+            .background(c.surface)
+            .border(1.dp, c.hairline, shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top
@@ -163,6 +164,7 @@ private fun KindMenu(options: List<CaptureKind>, onPick: (CaptureKind) -> Unit) 
 
 @Composable
 private fun KindOption(k: CaptureKind, onPick: (CaptureKind) -> Unit) {
+    val c = KadrThemeTokens.colors
     val label = stringResource(k.labelRes)
     Column(
         Modifier
@@ -183,7 +185,7 @@ private fun KindOption(k: CaptureKind, onPick: (CaptureKind) -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            label, color = Color.White, style = MaterialTheme.typography.labelMedium,
+            label, color = c.textPrimary, style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center, maxLines = 2
         )
     }

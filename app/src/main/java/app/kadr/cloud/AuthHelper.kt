@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,9 +22,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -58,14 +70,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kadr.KadrViewModel
 import app.kadr.R
 import app.kadr.model.AppLang
-import app.kadr.ui.GlassSurface
-import app.kadr.ui.KadrBg
-import app.kadr.ui.KadrCapture
-import app.kadr.ui.KadrHairline
-import app.kadr.ui.KadrQuality
-import app.kadr.ui.KadrRec
-import app.kadr.ui.KadrTextDim
+import app.kadr.model.AppTheme
+import app.kadr.ui.KadrEmblemMark
+import app.kadr.ui.KadrFeatureCard
+import app.kadr.ui.KadrThemeTokens
 import app.kadr.ui.OptionChips
+import app.kadr.ui.pressable
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -207,6 +217,7 @@ fun signOut(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
     vm: KadrViewModel,
@@ -216,6 +227,7 @@ fun AuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val options by vm.options.collectAsStateWithLifecycle()
+    val c = KadrThemeTokens.colors
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -233,62 +245,129 @@ fun AuthScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(KadrBg)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        c.bg,
+                        c.quality.copy(alpha = if (c.isDark) 0.10f else 0.08f),
+                        c.guide.copy(alpha = if (c.isDark) 0.05f else 0.04f),
+                        c.bg
+                    )
+                )
+            )
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(24.dp)
     ) {
+        // شريط علوي أنيق لتبديل المظهر (نهاري/ليلي) واللغة
         Row(
-            Modifier.align(Alignment.TopEnd),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxWidth().align(Alignment.TopCenter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Row(
+                Modifier
+                    .pressable {
+                        val next = if (c.isDark) AppTheme.DAY else AppTheme.NIGHT
+                        vm.setTheme(next)
+                    }
+                    .clip(CircleShape)
+                    .background(c.surface)
+                    .border(1.dp, c.hairline, CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("auth_theme_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = if (c.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = stringResource(R.string.theme_title),
+                    tint = c.guide,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(if (c.isDark) R.string.theme_day else R.string.theme_night),
+                    color = c.textPrimary,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+
             OptionChips(
                 items = listOf(AppLang.AR, AppLang.EN),
                 selected = if (options.lang == AppLang.EN) AppLang.EN else AppLang.AR,
                 label = { stringResource(it.labelRes) },
                 onSelect = { lang -> vm.setLanguage(lang) },
-                tone = KadrQuality
+                tone = c.quality
             )
         }
 
-        GlassSurface(Modifier.align(Alignment.Center).fillMaxWidth()) {
+        KadrFeatureCard(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .widthIn(max = 500.dp)
+                .fillMaxWidth(),
+            accent = c.quality,
+            highlighted = true
+        ) {
             Column(
                 Modifier.padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_kadr_emblem),
-                    contentDescription = "Kadr Logo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .border(1.5.dp, KadrQuality.copy(alpha = 0.45f), RoundedCornerShape(26.dp))
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_kadr_emblem),
+                        contentDescription = "Kadr Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(92.dp)
+                            .shadow(12.dp, RoundedCornerShape(26.dp), ambientColor = c.quality, spotColor = c.quality)
+                            .clip(RoundedCornerShape(26.dp))
+                            .border(1.5.dp, c.quality.copy(alpha = 0.5f), RoundedCornerShape(26.dp))
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .clip(CircleShape)
+                            .background(c.surface)
+                            .border(1.dp, c.hairline, CircleShape)
+                            .padding(4.dp)
+                    ) {
+                        KadrEmblemMark(size = 24.dp, animated = true, onDarkSurface = c.isDark)
+                    }
+                }
 
                 Text(
                     stringResource(R.string.auth_title),
-                    color = Color.White,
+                    color = c.textPrimary,
                     style = MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     stringResource(R.string.auth_subtitle),
-                    color = KadrTextDim,
+                    color = c.textDim,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
 
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FeatureBadgePill(Icons.Rounded.CenterFocusStrong, stringResource(R.string.auth_feat_coach), c.guide)
+                    FeatureBadgePill(Icons.Rounded.AutoAwesome, stringResource(R.string.auth_feat_ai), c.quality)
+                    FeatureBadgePill(Icons.Rounded.Tune, stringResource(R.string.auth_feat_studio), c.capture)
+                }
+
                 errorMsg?.let { msg ->
                     Surface(
-                        color = KadrRec.copy(alpha = 0.14f),
+                        color = c.rec.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, KadrRec.copy(alpha = 0.4f))
+                        border = BorderStroke(1.dp, c.rec.copy(alpha = 0.4f))
                     ) {
                         Text(
                             msg,
-                            color = Color.White,
+                            color = c.textPrimary,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
                             textAlign = TextAlign.Center
@@ -296,7 +375,7 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
 
                 Button(
                     onClick = {
@@ -320,18 +399,18 @@ fun AuthScreen(
                     enabled = !isLoading,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = KadrQuality,
-                        contentColor = Color.Black
+                        containerColor = c.quality,
+                        contentColor = c.onAccent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(54.dp)
                         .testTag("google_sign_in_button")
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
-                            color = Color.Black,
+                            color = c.onAccent,
                             strokeWidth = 2.5.dp
                         )
                         Spacer(Modifier.size(10.dp))
@@ -344,5 +423,22 @@ fun AuthScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FeatureBadgePill(icon: ImageVector, label: String, tone: Color) {
+    val c = KadrThemeTokens.colors
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(tone.copy(alpha = if (c.isDark) 0.14f else 0.10f))
+            .border(1.dp, tone.copy(alpha = 0.35f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(14.dp))
+        Text(label, color = c.textPrimary, style = MaterialTheme.typography.labelMedium)
     }
 }

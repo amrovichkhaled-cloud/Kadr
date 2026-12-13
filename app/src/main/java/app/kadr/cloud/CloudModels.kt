@@ -14,6 +14,7 @@ data class UserPreferences(
     val userId: String = "",
     val displayName: String = "",
     val lang: String = "AR",
+    val theme: String = "NIGHT",
     val aspect: String = "RATIO_4_3",
     val enhance: Boolean = true,
     val hdr: Boolean = false,
